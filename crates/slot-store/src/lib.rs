@@ -51,7 +51,10 @@ pub use guides::{
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
 pub use platform::Platform;
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
-pub use scan::{initial, is_hidden, listing, scan, scan_platform, sort_key, Cart, StoreError};
+pub use scan::{
+    clean_label, initial, is_hidden, label_tags, listing, scan, scan_platform, sort_key, Cart,
+    StoreError,
+};
 pub use shaders::{
     external_shaders, resolve_shader, seed_builtin_shaders, valid_shader_stem, ExternalShader,
 };
