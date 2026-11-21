@@ -18,6 +18,7 @@ struct Frame {
     pixels: Vec<u8>,
     width: u32,
     height: u32,
+    cut: u64,
 }
 
 impl Frames {
@@ -44,11 +45,12 @@ impl Frames {
         }
     }
 
-    pub fn publish(&self, pixels: Vec<u8>, (width, height): (u32, u32)) {
+    pub fn publish(&self, pixels: Vec<u8>, (width, height): (u32, u32), cut: u64) {
         let frame = Frame {
             pixels,
             width,
             height,
+            cut,
         };
         let mut i = self.lock();
         if let Some(dropped) = i.ready.replace(frame) {
@@ -64,6 +66,7 @@ impl Frames {
             pixels: frame.pixels,
             width: frame.width,
             height: frame.height,
+            cut: frame.cut,
         })
     }
 
@@ -93,11 +96,16 @@ pub struct FrameRef {
     pixels: Vec<u8>,
     width: u32,
     height: u32,
+    cut: u64,
 }
 
 impl FrameRef {
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
+    }
+
+    pub fn cut(&self) -> u64 {
+        self.cut
     }
 }
 

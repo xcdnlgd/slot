@@ -35,6 +35,7 @@ fn app_with_carts(stems: &[&str]) -> App {
                 code: String::new(),
                 shell: None,
                 title: stem.to_uppercase(),
+                tags: Vec::new(),
             })
             .collect(),
     )
@@ -317,6 +318,7 @@ fn app_with_platforms(carts: &[(Platform, &str)]) -> App {
                 code: String::new(),
                 shell: None,
                 title: stem.to_uppercase(),
+                tags: Vec::new(),
             })
             .collect(),
     )

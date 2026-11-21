@@ -95,13 +95,13 @@ struct Shared {
     state: AtomicU8,
     rewind: AtomicBool,
     rewind_fill: AtomicU8,
-    turbo: AtomicBool,
     recording: AtomicBool,
     stop: AtomicBool,
     volume: AtomicU8,
     fast_quarters: AtomicU32,
     ff_sound: AtomicBool,
     published: AtomicU64,
+    cuts: AtomicU64,
     resume_refused: AtomicBool,
     sav_refused: AtomicBool,
     link_lost: AtomicBool,
@@ -170,13 +170,13 @@ impl EmuHandle {
             state: AtomicU8::new(CoreState::Loading as u8),
             rewind: AtomicBool::new(false),
             rewind_fill: AtomicU8::new(0),
-            turbo: AtomicBool::new(true),
             recording: AtomicBool::new(true),
             stop: AtomicBool::new(false),
             volume: AtomicU8::new(100),
             fast_quarters: AtomicU32::new(FAST_STEPS * 4),
             ff_sound: AtomicBool::new(false),
             published: AtomicU64::new(0),
+            cuts: AtomicU64::new(0),
             resume_refused: AtomicBool::new(false),
             sav_refused: AtomicBool::new(false),
             link_lost: AtomicBool::new(false),
@@ -336,6 +336,10 @@ impl EmuHandle {
         self.shared.published.load(Ordering::Relaxed)
     }
 
+    pub fn cuts(&self) -> u64 {
+        self.shared.cuts.load(Ordering::Relaxed)
+    }
+
     pub fn observed_speed(&self) -> Speed {
         Speed::from_u8(self.shared.observed.load(Ordering::Acquire))
     }
@@ -364,10 +368,6 @@ impl EmuHandle {
 
     pub fn set_rewinding(&self, on: bool) {
         self.shared.rewind.store(on, Ordering::Relaxed);
-    }
-
-    pub fn set_turbo(&self, on: bool) {
-        self.shared.turbo.store(on, Ordering::Relaxed);
     }
 
     pub fn set_rewind_recording(&self, on: bool) {
@@ -628,6 +628,7 @@ impl Worker {
                             } else {
                                 match core.unserialize(&state) {
                                     Ok(()) => {
+                                        self.shared.cuts.fetch_add(1, Ordering::Relaxed);
                                         eprintln!(
                                         "slot: cable: restored {} bytes, running the host's game",
                                         state.len()
@@ -720,10 +721,7 @@ impl Worker {
                 loop {
                     ran += 1;
                     let last = ran >= ceiling || cost.last(began.elapsed(), budget);
-                    let input = match self.shared.turbo.load(Ordering::Relaxed) {
-                        true => input.turbo(turbo_frame),
-                        false => input.without_turbo(),
-                    };
+                    let input = input.turbo(turbo_frame);
                     turbo_frame = turbo_frame.wrapping_add(1);
                     core.set_frame_skip(!last);
                     let frame_began = Instant::now();
@@ -934,12 +932,15 @@ impl Worker {
                 Err(e) => eprintln!("slot: {e}"),
             },
             Cmd::Load(state) => {
-                if let Err(e) = core.unserialize(&self.for_core(state)) {
+                let cut = core.unserialize(&self.for_core(state));
+                if let Err(e) = cut {
                     eprintln!("slot: {e}");
                 }
+                self.shared.cuts.fetch_add(1, Ordering::Relaxed);
             }
             Cmd::Refresh => match core.serialize() {
                 Ok(state) => {
+                    self.shared.cuts.fetch_add(1, Ordering::Relaxed);
                     core.set_frame_skip(true);
                     core.run_frame(ButtonMask(0));
                     core.set_frame_skip(false);
@@ -991,7 +992,10 @@ impl Worker {
             Cmd::SetOption(key, value) => {
                 core.set_option(&key, &value);
             }
-            Cmd::Reset => core.reset(),
+            Cmd::Reset => {
+                core.reset();
+                self.shared.cuts.fetch_add(1, Ordering::Relaxed);
+            }
             Cmd::EndLink => {
                 self.shared.link_lost.store(false, Ordering::Relaxed);
                 self.shared.peer_ended.store(false, Ordering::Relaxed);
@@ -1052,7 +1056,8 @@ impl Worker {
         let mut buf = self.frames.take_write();
         buf.clear();
         buf.extend_from_slice(video);
-        self.frames.publish(buf, size);
+        self.frames
+            .publish(buf, size, self.shared.cuts.load(Ordering::Relaxed));
         self.shared.published.fetch_add(1, Ordering::Relaxed);
         crate::latency::published();
     }

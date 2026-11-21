@@ -18,6 +18,10 @@ impl Canvas {
         }
     }
 
+    pub fn inset_y(self) -> f32 {
+        (self.h - 480.0).max(0.0) / 2.0
+    }
+
     pub fn centred(self, w: f32) -> f32 {
         (self.w - w) / 2.0
     }

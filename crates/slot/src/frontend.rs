@@ -37,11 +37,19 @@ const DOZE_TIMEOUT: Duration = Duration::from_secs(180);
 
 const ALERT_INK: [u8; 3] = [0xf0, 0xb4, 0x3c];
 
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum Picture {
+    Blank,
+    Game(u64, u64),
+}
+
 pub struct Frontend {
     session: Session,
+    write_gaps: Option<(Instant, Vec<f32>)>,
     start: Instant,
     last: Instant,
     draws: Vec<Draw>,
+    picture: Option<Picture>,
     polaroid_texes: Vec<TexId>,
     title_tex: Option<TexId>,
     faces: FaceBuilder,
@@ -158,6 +166,8 @@ struct StudioSync {
     bare: Option<TexId>,
     under: [Option<TexId>; 2],
     chips: Option<TexId>,
+    hand: [Option<TexId>; 6],
+    marker_ink: Option<[u8; 3]>,
 }
 
 impl StudioSync {
@@ -169,6 +179,8 @@ impl StudioSync {
             chips_for: None,
             gen: 0,
             last: None,
+            hand: [None; 6],
+            marker_ink: None,
             face_slots: [None; 4],
             bare: None,
             under: [None; 2],
@@ -188,6 +200,7 @@ fn sync_studio(app: &mut App, compositor: &mut Compositor, st: &mut StudioSync) 
             (Legend::Back, G::B, "Back"),
             (Legend::Open, G::A, "Open"),
             (Legend::Apply, G::A, "Apply"),
+            (Legend::Write, G::A, "Write"),
             (Legend::Change, G::LeftRight, "Change"),
             (Legend::ChangeVertical, G::UpDown, "Change"),
             (Legend::Move, G::LeftRight, "Move"),
@@ -261,7 +274,7 @@ fn sync_studio(app: &mut App, compositor: &mut Compositor, st: &mut StudioSync) 
                     LabelKind::Existing => 0,
                     LabelKind::Real => 1,
                     LabelKind::Logo => 2,
-                    LabelKind::Title => 3,
+                    LabelKind::Hand => 3,
                 };
                 let (w, h) = (faces.bare.w, faces.bare.h);
                 let mut texes = Vec::new();
@@ -280,12 +293,18 @@ fn sync_studio(app: &mut App, compositor: &mut Compositor, st: &mut StudioSync) 
                         upload_rgba(compositor, ub, b.w, b.h, &b.rgba),
                     ]
                 });
+                let hand = faces
+                    .hand
+                    .as_ref()
+                    .map(|r| upload_hand(compositor, &mut st.hand, &mut st.marker_ink, r))
+                    .or_else(|| app.studio_tex().and_then(|t| t.hand.clone()));
                 app.set_studio_tex(crate::app::StudioTex {
                     faces: texes,
                     bare,
                     under,
                     w,
                     h,
+                    hand,
                 });
             }
         }
@@ -463,6 +482,7 @@ fn sync_fetch_art(app: &mut App, compositor: &mut Compositor, st: &mut FetchSync
                         under,
                         w: set.done.w,
                         h: set.done.h,
+                        inked: set.inked,
                     },
                 );
             }
@@ -591,9 +611,11 @@ impl Frontend {
             .set_power(Power::new(platform, DOZE_TIMEOUT));
         Frontend {
             session,
+            write_gaps: None,
             start: now,
             last: now,
             draws: Vec::new(),
+            picture: None,
             polaroid_texes: Vec::new(),
             title_tex: None,
             faces: FaceBuilder::spawn(lid_root),
@@ -1036,6 +1058,38 @@ impl Frontend {
         compositor.fit(window);
         self.compose(compositor);
         compositor.end_frame(window);
+        self.time_write();
+    }
+
+    fn time_write(&mut self) {
+        if !crate::latency::tracing() {
+            return;
+        }
+        let writing = self.session.app().studio().is_some_and(|s| s.writing());
+        let now = Instant::now();
+        match (&mut self.write_gaps, writing) {
+            (None, true) => self.write_gaps = Some((now, Vec::new())),
+            (Some((last, gaps)), true) => {
+                gaps.push(now.duration_since(*last).as_secs_f32() * 1000.0);
+                *last = now;
+            }
+            (Some(_), false) => {
+                let (_, mut gaps) = self.write_gaps.take().unwrap();
+                if gaps.is_empty() {
+                    return;
+                }
+                gaps.sort_by(f32::total_cmp);
+                let mean = gaps.iter().sum::<f32>() / gaps.len() as f32;
+                let p95 = gaps[(gaps.len() * 95 / 100).min(gaps.len() - 1)];
+                let over = gaps.iter().filter(|g| **g > 20.0).count();
+                eprintln!(
+                    "slot: write: {} frames, mean {mean:.1} ms, p95 {p95:.1} ms, max {:.1} ms, over 20 ms {over}",
+                    gaps.len(),
+                    gaps[gaps.len() - 1]
+                );
+            }
+            (None, false) => {}
+        }
     }
 
     fn grab_link_shot(&mut self, compositor: &mut Compositor) {
@@ -1074,12 +1128,20 @@ impl Frontend {
         self.link_shot_shown = true;
     }
 
+    fn picture_is(&mut self, picture: Picture, compositor: &mut Compositor) {
+        if self.picture.replace(picture) != Some(picture) {
+            compositor.cut_frame_blend();
+        }
+    }
+
     pub fn compose(&mut self, compositor: &mut Compositor) {
         compositor.set_blue_light(self.session.app().blue_light());
         compositor.set_dim(self.session.app().dim());
         compositor.set_saturation(self.session.app().saturation());
         compositor.set_contrast(self.session.app().contrast());
         compositor.set_picture(self.session.app().picture_rect());
+        compositor.set_lcd(self.session.app().lcd());
+        compositor.set_frame_blend(self.session.app().frame_blend());
         let external = self.session.app().shader_path();
         if external != self.external_path {
             self.external_path = external.clone();
@@ -1109,9 +1171,12 @@ impl Frontend {
             return;
         }
         if let Some([r, g, b]) = self.session.app().blank_panel() {
+            self.picture_is(Picture::Blank, compositor);
             let px = (slot_gfx::SRC_W * slot_gfx::SRC_H) as usize;
             compositor.upload_game(&[b, g, r, 0xff].repeat(px));
         } else if let Some(frame) = self.session.frame() {
+            let launch = self.session.launches();
+            self.picture_is(Picture::Game(launch, frame.cut()), compositor);
             compositor.upload_game_sized(&frame, frame.size());
             crate::latency::taken();
         }
@@ -2541,6 +2606,50 @@ fn sync_core_picker(
 
 fn upload(compositor: &mut Compositor, slot: &mut Option<TexId>, face: slot_ui::UndoFace) -> TexId {
     upload_rgba(compositor, slot, face.w, face.h, &face.rgba)
+}
+
+fn upload_hand(
+    compositor: &mut Compositor,
+    slots: &mut [Option<TexId>; 6],
+    marker_ink: &mut Option<[u8; 3]>,
+    r: &slot_ui::HandReveal,
+) -> crate::app::HandTex {
+    let cols = crate::studio_faces::HAND_COLS;
+    let rows = (r.frames.len() as u32).div_ceil(cols);
+    let (aw, ah) = (r.w * cols, r.h * rows);
+    let row = (r.w * 4) as usize;
+    let mut atlas = vec![0u8; (aw * ah * 4) as usize];
+    for (i, (rgba, _)) in r.frames.iter().enumerate() {
+        let (ox, oy) = ((i as u32 % cols) * r.w, (i as u32 / cols) * r.h);
+        for y in 0..r.h {
+            let d = (((oy + y) * aw + ox) * 4) as usize;
+            let s = y as usize * row;
+            atlas[d..d + row].copy_from_slice(&rgba[s..s + row]);
+        }
+    }
+    let (mw, mh) = slot_ui::hand::marker_size();
+    let (gw, gh) = slot_ui::hand::glow_size();
+    let [blank, ink, cap, body, cap_glow, body_glow] = slots;
+    if *marker_ink != Some(r.ink) {
+        let art = slot_ui::hand::marker_art(r.ink);
+        upload_rgba(compositor, cap, mw, mh, &art.cap);
+        upload_rgba(compositor, body, mw, mh, &art.body);
+        upload_rgba(compositor, cap_glow, gw, gh, &art.cap_glow);
+        upload_rgba(compositor, body_glow, gw, gh, &art.body_glow);
+        *marker_ink = Some(r.ink);
+    }
+    let kept = |t: &Option<TexId>| t.expect("marker art uploaded");
+    crate::app::HandTex {
+        blank: upload_rgba(compositor, blank, r.blank.w, r.blank.h, &r.blank.rgba),
+        atlas: upload_rgba(compositor, ink, aw, ah, &atlas),
+        cap: kept(cap),
+        body: kept(body),
+        cap_glow: kept(cap_glow),
+        body_glow: kept(body_glow),
+        cell: (r.w, r.h),
+        size: (aw, ah),
+        pens: r.frames.iter().map(|(_, p)| *p).collect(),
+    }
 }
 
 fn upload_rgba(

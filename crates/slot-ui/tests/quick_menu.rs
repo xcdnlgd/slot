@@ -166,7 +166,6 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Fast Forward",
             "Fast Forward Sound",
             "Rewind",
-            "Turbo Buttons",
             "Rumble",
             "Left Stick as D-Pad",
             "Resume on Insert",
