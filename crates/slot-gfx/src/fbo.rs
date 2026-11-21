@@ -40,6 +40,8 @@ pub struct Compositor {
     game: GamePass,
     sprites: Sprites,
     game_bezel: Option<TexId>,
+    overlay: Option<crate::overlay::Overlay>,
+    overlay_pass: crate::overlay::OverlayPass,
     game_fbo: gl::types::GLuint,
     game_tex: gl::types::GLuint,
     game_tex_size: (u32, u32),
@@ -111,6 +113,8 @@ impl Compositor {
                 game: GamePass::new()?,
                 sprites: Sprites::new()?,
                 game_bezel: None,
+                overlay: None,
+                overlay_pass: crate::overlay::OverlayPass::new()?,
                 game_fbo: 0,
                 game_tex: 0,
                 game_tex_size: (0, 0),
@@ -218,6 +222,10 @@ impl Compositor {
 
     pub fn set_picture(&mut self, rect: [f32; 4]) {
         self.game.set_picture(rect);
+    }
+
+    pub fn set_overlay(&mut self, overlay: Option<crate::overlay::Overlay>) {
+        self.overlay = overlay;
     }
 
     pub fn set_game_bezel(&mut self, tex: Option<TexId>) {
@@ -521,6 +529,7 @@ impl Compositor {
         } else {
             self.game.draw(&self.quad);
         }
+        self.draw_overlay();
     }
 
     fn draw_still_source(&mut self, texture: gl::types::GLuint) {
@@ -528,6 +537,29 @@ impl Compositor {
             self.draw_shader_with(texture);
         } else {
             self.game.draw_still(texture, &self.quad);
+        }
+        self.draw_overlay();
+    }
+
+    fn draw_overlay(&mut self) {
+        let Some(overlay) = self.overlay.filter(|_| self.screen >= 1.0) else {
+            return;
+        };
+        let (_, _, w, h) = self.game_rect_px();
+        if w <= 0 || h <= 0 {
+            return;
+        }
+        let target = (w as u32, h as u32);
+        if let Some(tex) = overlay.full.and_then(|(id, _, _)| self.sprites.source(id)) {
+            self.overlay_pass.draw_full(tex, target, &self.quad);
+        }
+        if let Some((tex, tw, th)) = overlay
+            .tile
+            .and_then(|(id, tw, th)| Some((self.sprites.source(id)?, tw, th)))
+        {
+            let (x, y, pw, ph) = self.game.frame();
+            self.overlay_pass
+                .draw_tile(tex, (tw, th), [x, y, pw, ph], target, &self.quad);
         }
     }
 

@@ -109,7 +109,7 @@ fn colour_correction_changed_behind_the_menu_redraws_the_paused_frame() {
     );
     open_menu(&mut s, &mut now);
     assert!(runs_at(&mut s, &mut now, Speed::Paused));
-    for btn in [Btn::Down, Btn::A, Btn::A, Btn::Down] {
+    for btn in [Btn::Down, Btn::A, Btn::A, Btn::Down, Btn::Down] {
         tap(&mut s, &mut now, btn);
     }
     assert_eq!(s.app().in_game_menu(), Some(QuickRow::ColourCorrection));
@@ -136,7 +136,7 @@ fn frame_blending_changed_behind_the_menu_redraws_the_paused_frame() {
     );
     open_menu(&mut s, &mut now);
     assert!(runs_at(&mut s, &mut now, Speed::Paused));
-    for btn in [Btn::Down, Btn::A, Btn::A, Btn::Down, Btn::Down] {
+    for btn in [Btn::Down, Btn::A, Btn::A, Btn::Down, Btn::Down, Btn::Down] {
         tap(&mut s, &mut now, btn);
     }
     assert_eq!(s.app().in_game_menu(), Some(QuickRow::Blending));

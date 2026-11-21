@@ -135,10 +135,14 @@ pub enum QuickRow {
     RommDisconnect,
     BatteryDisplay,
     System,
+    GbaOverlay,
+    GbOverlay,
+    GbcOverlay,
+    Overlay,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 126] = [
+    pub const ALL: [QuickRow; 130] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -265,6 +269,10 @@ impl QuickRow {
         QuickRow::RommDisconnect,
         QuickRow::BatteryDisplay,
         QuickRow::System,
+        QuickRow::GbaOverlay,
+        QuickRow::GbOverlay,
+        QuickRow::GbcOverlay,
+        QuickRow::Overlay,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
@@ -390,24 +398,27 @@ impl QuickRow {
         QuickRow::Contrast,
     ];
 
-    pub const SCREEN_GBA: [QuickRow; 5] = [
+    pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
+        QuickRow::GbaOverlay,
         QuickRow::GbaColourCorrection,
         QuickRow::GbaBlending,
         QuickRow::GbaBezel,
         QuickRow::GbaScale,
     ];
 
-    pub const SCREEN_GBC: [QuickRow; 5] = [
+    pub const SCREEN_GBC: [QuickRow; 6] = [
         QuickRow::GbcShader,
+        QuickRow::GbcOverlay,
         QuickRow::GbcColourCorrection,
         QuickRow::GbcBlending,
         QuickRow::GbcBezel,
         QuickRow::GbcScale,
     ];
 
-    pub const SCREEN_GB: [QuickRow; 6] = [
+    pub const SCREEN_GB: [QuickRow; 7] = [
         QuickRow::GbShader,
+        QuickRow::GbOverlay,
         QuickRow::GbColourCorrection,
         QuickRow::GbBlending,
         QuickRow::GbPalette,
@@ -444,8 +455,9 @@ impl QuickRow {
         QuickRow::PlayControls,
     ];
 
-    pub const PLAY_SCREEN: [QuickRow; 10] = [
+    pub const PLAY_SCREEN: [QuickRow; 11] = [
         QuickRow::Shader,
+        QuickRow::Overlay,
         QuickRow::Bezel,
         QuickRow::Scale,
         QuickRow::Palette,
@@ -476,16 +488,19 @@ impl QuickRow {
             | QuickRow::PlaySaturation
             | QuickRow::PlayContrast => &QuickRow::PLAY_SCREEN,
             QuickRow::GbaShader
+            | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
             | QuickRow::GbaBlending
             | QuickRow::GbaBezel
             | QuickRow::GbaScale => &QuickRow::SCREEN_GBA,
             QuickRow::GbcShader
+            | QuickRow::GbcOverlay
             | QuickRow::GbcColourCorrection
             | QuickRow::GbcBlending
             | QuickRow::GbcBezel
             | QuickRow::GbcScale => &QuickRow::SCREEN_GBC,
             QuickRow::GbShader
+            | QuickRow::GbOverlay
             | QuickRow::GbColourCorrection
             | QuickRow::GbBlending
             | QuickRow::GbPalette
@@ -542,6 +557,7 @@ impl QuickRow {
             QuickRow::CollPrev | QuickRow::CollNext => &QuickRow::COLLECTION_KEYS,
             r if r.carousel_action().is_some() => &QuickRow::SHELF_KEYS,
             QuickRow::Shader
+            | QuickRow::Overlay
             | QuickRow::ColourCorrection
             | QuickRow::Palette
             | QuickRow::Bezel
@@ -758,6 +774,10 @@ impl QuickRow {
             | QuickRow::Blending => "Frame Blending",
             QuickRow::GbaBezel => "Bezel",
             QuickRow::Bezel => "Bezel",
+            QuickRow::GbaOverlay
+            | QuickRow::GbOverlay
+            | QuickRow::GbcOverlay
+            | QuickRow::Overlay => "Overlay",
         }
     }
 
@@ -1640,6 +1660,10 @@ pub struct QuickMenu<'a> {
     pub gb_bezel: Option<[(TexId, u32, u32); 2]>,
     pub gbc_bezel: Option<[(TexId, u32, u32); 2]>,
     pub bezel: Option<[(TexId, u32, u32); 2]>,
+    pub gba_overlay: Option<[(TexId, u32, u32); 2]>,
+    pub gb_overlay: Option<[(TexId, u32, u32); 2]>,
+    pub gbc_overlay: Option<[(TexId, u32, u32); 2]>,
+    pub overlay: Option<[(TexId, u32, u32); 2]>,
     pub bound: Option<&'a [Option<FacePair>]>,
     pub description: Option<(TexId, u32, u32)>,
     pub over_game: bool,
@@ -1717,6 +1741,10 @@ impl QuickMenu<'_> {
                     QuickRow::GbBezel => self.gb_bezel.map(|c| c[lit as usize]),
                     QuickRow::GbcBezel => self.gbc_bezel.map(|c| c[lit as usize]),
                     QuickRow::Bezel => self.bezel.map(|c| c[lit as usize]),
+                    QuickRow::GbaOverlay => self.gba_overlay.map(|c| c[lit as usize]),
+                    QuickRow::GbOverlay => self.gb_overlay.map(|c| c[lit as usize]),
+                    QuickRow::GbcOverlay => self.gbc_overlay.map(|c| c[lit as usize]),
+                    QuickRow::Overlay => self.overlay.map(|c| c[lit as usize]),
                     _ if row.binds() => self
                         .bound
                         .and_then(|b| b.get(row.index()).copied().flatten())

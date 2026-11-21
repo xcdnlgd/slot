@@ -130,6 +130,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         QuickRow::SCREEN_GBA.map(QuickRow::label),
         [
             "Shader",
+            "Overlay",
             "Color Correction",
             "Frame Blending",
             "Bezel",
@@ -140,6 +141,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         QuickRow::SCREEN_GBC.map(QuickRow::label),
         [
             "Shader",
+            "Overlay",
             "Color Correction",
             "Frame Blending",
             "Bezel",
@@ -150,6 +152,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         QuickRow::SCREEN_GB.map(QuickRow::label),
         [
             "Shader",
+            "Overlay",
             "Color Correction",
             "Frame Blending",
             "Palette",
@@ -410,6 +413,7 @@ fn the_in_game_pages_hold_their_rows_in_order() {
         QuickRow::PLAY_SCREEN,
         [
             QuickRow::Shader,
+            QuickRow::Overlay,
             QuickRow::Bezel,
             QuickRow::Scale,
             QuickRow::Palette,
@@ -482,7 +486,7 @@ fn in_game_rows_read_as_the_menu_shows_them() {
 
 #[test]
 fn a_hidden_palette_and_bezel_leave_eight_screen_rows() {
-    let hidden = [QuickRow::Palette, QuickRow::Bezel];
+    let hidden = [QuickRow::Palette, QuickRow::Bezel, QuickRow::Overlay];
     assert_eq!(
         QuickRow::Shader.shown(&hidden),
         vec![
@@ -502,13 +506,13 @@ fn a_hidden_palette_and_bezel_leave_eight_screen_rows() {
 #[test]
 fn the_in_game_screen_panel_shows_three_rows_and_scrolls_the_rest() {
     assert_eq!(slot_ui::quick_window(QuickRow::Shader, &[]), (0, 3));
-    assert_eq!(slot_ui::quick_window(QuickRow::Bezel, &[]), (0, 3));
-    assert_eq!(slot_ui::quick_window(QuickRow::Scale, &[]), (1, 3));
-    assert_eq!(slot_ui::quick_window(QuickRow::PlayContrast, &[]), (7, 3));
+    assert_eq!(slot_ui::quick_window(QuickRow::Bezel, &[]), (1, 3));
+    assert_eq!(slot_ui::quick_window(QuickRow::Scale, &[]), (2, 3));
+    assert_eq!(slot_ui::quick_window(QuickRow::PlayContrast, &[]), (8, 3));
     let hidden = [QuickRow::Palette, QuickRow::Bezel];
     assert_eq!(
         slot_ui::quick_window(QuickRow::PlayContrast, &hidden),
-        (5, 3)
+        (6, 3)
     );
 }
 
@@ -521,11 +525,11 @@ fn a_scroll_bar_shows_only_on_a_page_with_rows_out_of_sight() {
         "the thumb is not at the top"
     );
     assert!(
-        (top.thumb_h - top.h / 10.0).abs() < 0.5,
-        "the thumb is not one row of ten"
+        (top.thumb_h - top.h / 11.0).abs() < 0.5,
+        "the thumb is not one row of eleven"
     );
     let end = slot_ui::quick_scroll(QuickRow::PlayContrast, &[], Canvas::DEFAULT)
-        .expect("ten rows in three");
+        .expect("eleven rows in three");
     assert!(
         (end.thumb_y + end.thumb_h - (end.y + end.h)).abs() < 0.5,
         "the thumb is not at the bottom"
@@ -537,7 +541,7 @@ fn a_scroll_bar_shows_only_on_a_page_with_rows_out_of_sight() {
             Canvas::DEFAULT
         )
         .is_some(),
-        "eight rows in three still scroll"
+        "nine rows in three still scroll"
     );
     assert_eq!(
         slot_ui::quick_scroll(QuickRow::Rumble, &[], Canvas::DEFAULT),

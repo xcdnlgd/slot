@@ -45,6 +45,7 @@ pub mod link_state;
 pub mod loading_mark;
 pub mod network_faces;
 pub mod networks;
+pub mod overlay;
 pub mod panel_turn;
 pub mod persist;
 pub mod prefetch;
