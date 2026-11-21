@@ -295,6 +295,7 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             appearance: Appearance::Dark,
             wallpaper: WallpaperPick::Default,
             wallpaper_tint: WallpaperTint::Off,
+            wallpapers_given: false,
             show_recents: false,
             show_titles: false,
             battery_display: BatteryDisplay::Both,
