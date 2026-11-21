@@ -465,3 +465,15 @@ fn the_speaker_is_let_go_before_the_power_is_cut() {
         );
     }
 }
+
+#[test]
+fn a_usb_dac_replaces_the_onboard_codec() {
+    assert_eq!(
+        slot::audio::devices(Some(1), &["plug:default"]),
+        ["plughw:1,0"]
+    );
+    assert_eq!(
+        slot::audio::devices(None, &["plug:default", "hw:0,0"]),
+        ["plug:default", "hw:0,0"]
+    );
+}
