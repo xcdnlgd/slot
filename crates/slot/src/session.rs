@@ -24,6 +24,7 @@ pub struct Session {
     root: PathBuf,
     app: App,
     emu: Option<EmuHandle>,
+    launches: u64,
     opening: Option<Opening>,
     sink: Box<dyn AudioSink>,
     gestures: Gestures,
@@ -52,6 +53,7 @@ impl Session {
             app: App::boot(&root),
             root,
             emu: None,
+            launches: 0,
             opening: None,
             sink,
             gestures: Gestures::new(),
@@ -185,6 +187,10 @@ impl Session {
 
     pub fn frames_published(&self) -> u64 {
         self.emu.as_ref().map_or(0, EmuHandle::published_count)
+    }
+
+    pub fn launches(&self) -> u64 {
+        self.launches
     }
 
     pub fn observed_speed(&self) -> Option<Speed> {
@@ -573,6 +579,7 @@ impl Session {
         };
         let core = slot_store::core_for_platform(&self.root, stem, platform, self.app.gb_core());
         launch(&format!("opening {stem} on {}", core.as_str()));
+        self.launches = self.launches.wrapping_add(1);
         self.app.set_core(core);
         self.app.set_platform(platform);
         self.app.set_link_loaded(serial);

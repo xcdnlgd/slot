@@ -37,12 +37,19 @@ const DOZE_TIMEOUT: Duration = Duration::from_secs(180);
 
 const ALERT_INK: [u8; 3] = [0xf0, 0xb4, 0x3c];
 
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum Picture {
+    Blank,
+    Game(u64, u64),
+}
+
 pub struct Frontend {
     session: Session,
     write_gaps: Option<(Instant, Vec<f32>)>,
     start: Instant,
     last: Instant,
     draws: Vec<Draw>,
+    picture: Option<Picture>,
     polaroid_texes: Vec<TexId>,
     title_tex: Option<TexId>,
     faces: FaceBuilder,
@@ -608,6 +615,7 @@ impl Frontend {
             start: now,
             last: now,
             draws: Vec::new(),
+            picture: None,
             polaroid_texes: Vec::new(),
             title_tex: None,
             faces: FaceBuilder::spawn(lid_root),
@@ -1120,6 +1128,12 @@ impl Frontend {
         self.link_shot_shown = true;
     }
 
+    fn picture_is(&mut self, picture: Picture, compositor: &mut Compositor) {
+        if self.picture.replace(picture) != Some(picture) {
+            compositor.cut_frame_blend();
+        }
+    }
+
     pub fn compose(&mut self, compositor: &mut Compositor) {
         compositor.set_blue_light(self.session.app().blue_light());
         compositor.set_dim(self.session.app().dim());
@@ -1157,10 +1171,12 @@ impl Frontend {
             return;
         }
         if let Some([r, g, b]) = self.session.app().blank_panel() {
-            compositor.cut_frame_blend();
+            self.picture_is(Picture::Blank, compositor);
             let px = (slot_gfx::SRC_W * slot_gfx::SRC_H) as usize;
             compositor.upload_game(&[b, g, r, 0xff].repeat(px));
         } else if let Some(frame) = self.session.frame() {
+            let launch = self.session.launches();
+            self.picture_is(Picture::Game(launch, frame.cut()), compositor);
             compositor.upload_game_sized(&frame, frame.size());
             crate::latency::taken();
         }
