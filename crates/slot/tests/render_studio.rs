@@ -133,7 +133,10 @@ fn the_mat_slides_in_over_black_with_wallpaper_none() {
     f.compose(&mut c);
     let img = c.read_frame();
     let [r, g, b] = px(&img, 6, 6);
-    assert!(r < 20 && g < 20 && b < 20, "mat drawn before it slid in: {r} {g} {b}");
+    assert!(
+        r < 20 && g < 20 && b < 20,
+        "mat drawn before it slid in: {r} {g} {b}"
+    );
 }
 
 #[test]

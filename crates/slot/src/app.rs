@@ -8693,7 +8693,8 @@ impl App {
     }
 
     fn core_faces_ready(&self) -> bool {
-        let (Some((platform, stem)), Some(cart)) = (&self.core_faces_for, self.selected_cart()) else {
+        let (Some((platform, stem)), Some(cart)) = (&self.core_faces_for, self.selected_cart())
+        else {
             return false;
         };
         cart.platform == *platform && cart.stem == *stem
@@ -12282,9 +12283,7 @@ impl App {
                 | UpdateState::Failed(_)
                 | UpdateState::CheckFailed
                 | UpdateState::Notice(_),
-            ) => {
-                self.draw_side_legend(back, false, self.link_legend_y(), out)
-            }
+            ) => self.draw_side_legend(back, false, self.link_legend_y(), out),
             _ => {}
         }
     }
