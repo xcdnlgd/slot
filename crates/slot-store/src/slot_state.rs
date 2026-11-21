@@ -360,8 +360,8 @@ pub struct SlotState {
     pub shader_gba: Option<String>,
     pub shader_gb: Option<String>,
     pub shader_gbc: Option<String>,
-    pub auto_load: bool,
-    pub eject_save: bool,
+    pub resume_insert: bool,
+    pub resume_power_on: bool,
     pub turbo: bool,
     pub rewind: bool,
     pub gb_palettes: bool,
@@ -481,6 +481,15 @@ fn shader_stem(key: &str) -> Option<String> {
     crate::shaders::valid_shader_stem(stem).then(|| stem.to_string())
 }
 
+fn auto_load_value(value: &str) -> Option<(bool, bool)> {
+    match value {
+        "1" => Some((true, true)),
+        "power" => Some((false, true)),
+        "0" => Some((false, false)),
+        _ => None,
+    }
+}
+
 impl Default for SlotState {
     fn default() -> Self {
         SlotState {
@@ -508,8 +517,8 @@ impl Default for SlotState {
             shader_gba: Some("Grid".into()),
             shader_gb: Some("Simpletex".into()),
             shader_gbc: Some("Simpletex".into()),
-            auto_load: true,
-            eject_save: true,
+            resume_insert: true,
+            resume_power_on: true,
             turbo: true,
             rewind: true,
             gb_palettes: false,
@@ -591,7 +600,7 @@ fn write_list(root: &Path, name: &str, list: &[Recent]) -> std::io::Result<()> {
 
 pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     let mut text = format!(
-        "cart={}\ncart_platform={}\nbrightness={}\nblue_light={}\nvolume={}\nvolume_hp={}\nmuted={}\nmuted_hp={}\nclock_set={}\nzone={}\nclock_24h={}\nnetwork_time={}\nrumble={}\nff_speed={}\nff_sound={}\ncolour_correction_gba={}\ncolour_correction_gb={}\nshader_gba={}\nshader_gb={}\neject_save={}\nturbo={}\nrewind={}\ngb_palettes={}\ngb_palette={}\nappearance={}\nwallpaper={}\n",
+        "cart={}\ncart_platform={}\nbrightness={}\nblue_light={}\nvolume={}\nvolume_hp={}\nmuted={}\nmuted_hp={}\nclock_set={}\nzone={}\nclock_24h={}\nnetwork_time={}\nrumble={}\nff_speed={}\nff_sound={}\ncolour_correction_gba={}\ncolour_correction_gb={}\nshader_gba={}\nshader_gb={}\nturbo={}\nrewind={}\ngb_palettes={}\ngb_palette={}\nappearance={}\nwallpaper={}\n",
         s.cart.as_deref().unwrap_or(""),
         s.cart_platform.map_or(String::new(), platform_key),
         s.brightness,
@@ -611,7 +620,6 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
         s.colour_correction_gb as u8,
         shader_text(s.shader_gba.as_deref()),
         shader_text(s.shader_gb.as_deref()),
-        s.eject_save as u8,
         s.turbo as u8,
         s.rewind as u8,
         s.gb_palettes as u8,
@@ -638,7 +646,8 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     }
     text.push_str(&format!("gb_core={}\n", s.gb_core.as_str()));
     text.push_str(&format!("left_stick_dpad={}\n", s.left_stick_dpad as u8));
-    text.push_str(&format!("auto_load={}\n", s.auto_load as u8));
+    text.push_str(&format!("resume_insert={}\n", s.resume_insert as u8));
+    text.push_str(&format!("resume_power_on={}\n", s.resume_power_on as u8));
     if let Some(min) = s.lid_off_min {
         text.push_str(&format!("lid_off_min={min}\n"));
     }
@@ -702,7 +711,8 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_external_gb = None;
     let mut shader_external_gbc = None;
     let mut auto_load = None;
-    let mut eject_save = None;
+    let mut resume_insert = None;
+    let mut resume_power_on = None;
     let mut turbo = None;
     let mut rewind = None;
     let mut gb_palettes = None;
@@ -768,8 +778,9 @@ fn parse(text: &str) -> Option<SlotState> {
             "shader_external_gbc" => {
                 shader_external_gbc = Some(value.to_string()).filter(|v| !v.is_empty())
             }
-            "auto_load" => auto_load = flag(value),
-            "eject_save" => eject_save = flag(value),
+            "auto_load" => auto_load = auto_load_value(value),
+            "resume_insert" => resume_insert = flag(value),
+            "resume_power_on" => resume_power_on = flag(value),
             "turbo" => turbo = flag(value),
             "rewind" => rewind = flag(value),
             "gb_palettes" => gb_palettes = flag(value),
@@ -848,8 +859,12 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_gba,
         shader_gb,
         shader_gbc,
-        auto_load: auto_load.unwrap_or(fallback.auto_load),
-        eject_save: eject_save.unwrap_or(fallback.eject_save),
+        resume_insert: resume_insert
+            .or(auto_load.map(|(insert, _)| insert))
+            .unwrap_or(fallback.resume_insert),
+        resume_power_on: resume_power_on
+            .or(auto_load.map(|(_, power_on)| power_on))
+            .unwrap_or(fallback.resume_power_on),
         turbo: turbo.unwrap_or(fallback.turbo),
         rewind: rewind.unwrap_or(fallback.rewind),
         gb_palettes: gb_palettes.unwrap_or(fallback.gb_palettes),

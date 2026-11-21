@@ -25,17 +25,24 @@ fn boot_with_a_seated_cart_never_shows_the_shelf() {
 }
 
 #[test]
-fn boot_reseats_the_cart_fresh_only_with_auto_load_off() {
-    for auto_load in [true, false] {
+fn resume_on_power_on_alone_decides_whether_boot_reseats_the_cart_fresh() {
+    for (resume_insert, resume_power_on) in
+        [(true, true), (true, false), (false, true), (false, false)]
+    {
         let d = tmp_root_with_carts(&["Emerald"]);
         let s = SlotState {
-            auto_load,
+            resume_insert,
+            resume_power_on,
             ..seated("Emerald")
         };
         write_slot_state(d.path(), &s).unwrap();
         let a = App::boot(d.path());
         assert!(matches!(a.phase(), Phase::Inserting { .. }));
-        assert_eq!(a.starting_clean(), !auto_load, "auto_load {auto_load}");
+        assert_eq!(
+            a.starting_clean(),
+            !resume_power_on,
+            "resume_insert {resume_insert} resume_power_on {resume_power_on}"
+        );
     }
 }
 

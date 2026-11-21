@@ -349,31 +349,45 @@ fn each_systems_colour_correction_flips_on_either_arrow_and_saves_alone() {
 }
 
 #[test]
-fn the_game_page_flips_auto_load_eject_save_turbo_and_rewind_and_saves_each() {
+fn the_game_page_flips_both_resume_rows_turbo_and_rewind_and_saves_each() {
     let (d, mut a, _) = on_carousel();
-    open_at(&mut a, QuickRow::Rewind);
     let card = |d: &TempDir| {
         let s = read_slot_state(d.path());
-        (s.auto_load, s.eject_save, s.turbo, s.rewind)
+        (s.resume_insert, s.resume_power_on, s.turbo, s.rewind)
     };
     assert_eq!(card(&d), (true, true, true, true));
+
+    open_at(&mut a, QuickRow::Rewind);
     press(&mut a, Btn::Right);
     assert_eq!(card(&d), (true, true, true, false));
     assert!(!a.may_rewind(), "rewind still offered with it off");
-    press(&mut a, Btn::Down);
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
+    }
+
+    open_at(&mut a, QuickRow::Turbo);
     press(&mut a, Btn::Left);
     assert_eq!(card(&d), (true, true, false, false));
     assert!(!a.turbo());
-    press(&mut a, Btn::Down);
-    press(&mut a, Btn::Down);
-    assert_eq!(a.quick_menu(), Some(QuickRow::AutoLoad));
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
+    }
+
+    open_at(&mut a, QuickRow::ResumeInsert);
     press(&mut a, Btn::Right);
     assert_eq!(card(&d), (false, true, false, false));
-    press(&mut a, Btn::Down);
+    assert_eq!(a.quick_value(QuickRow::ResumeInsert), Some(QuickValue::Off));
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
+    }
+
+    open_at(&mut a, QuickRow::ResumePowerOn);
     press(&mut a, Btn::Right);
     assert_eq!(card(&d), (false, false, false, false));
-    press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::Game));
+    assert_eq!(
+        a.quick_value(QuickRow::ResumePowerOn),
+        Some(QuickValue::Off)
+    );
 }
 
 #[test]

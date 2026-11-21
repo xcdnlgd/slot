@@ -1249,7 +1249,7 @@ impl App {
             Some((at, i)) => {
                 self.shelf_at = at;
                 self.shelf_mut().select(i);
-                self.insert(!self.state.auto_load);
+                self.insert(!self.state.resume_power_on);
                 if let Phase::Inserting { resumed, t, .. } = &mut self.phase {
                     *resumed = true;
                     *t = INSERT_S;
@@ -2686,8 +2686,8 @@ impl App {
             )),
             QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
             QuickRow::LeftStick => Some(QuickValue::flag(self.state.left_stick_dpad)),
-            QuickRow::AutoLoad => Some(QuickValue::flag(self.state.auto_load)),
-            QuickRow::EjectSave => Some(QuickValue::flag(self.state.eject_save)),
+            QuickRow::ResumeInsert => Some(QuickValue::flag(self.state.resume_insert)),
+            QuickRow::ResumePowerOn => Some(QuickValue::flag(self.state.resume_power_on)),
             QuickRow::Turbo => Some(QuickValue::flag(self.state.turbo)),
             QuickRow::Rewind => Some(QuickValue::flag(self.state.rewind)),
             QuickRow::Recents => Some(if self.state.show_recents {
@@ -4623,11 +4623,11 @@ impl App {
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
-                        self.insert(!self.state.auto_load);
+                        self.insert(!self.state.resume_insert);
                     }
                 }
                 Action::Insert if !self.unwrap_seated() => {
-                    self.insert(!self.state.auto_load);
+                    self.insert(!self.state.resume_insert);
                 }
                 _ => {}
             },
@@ -4879,8 +4879,8 @@ impl App {
             | QuickRow::PlayBlueLight
             | QuickRow::PlaySaturation
             | QuickRow::PlayContrast
-            | QuickRow::AutoLoad
-            | QuickRow::EjectSave
+            | QuickRow::ResumeInsert
+            | QuickRow::ResumePowerOn
             | QuickRow::Turbo
             | QuickRow::Rewind
             | QuickRow::FastForward
@@ -5126,8 +5126,8 @@ impl App {
             }
             QuickRow::Rumble => s.rumble = !s.rumble,
             QuickRow::LeftStick => s.left_stick_dpad = !s.left_stick_dpad,
-            QuickRow::AutoLoad => s.auto_load = !s.auto_load,
-            QuickRow::EjectSave => s.eject_save = !s.eject_save,
+            QuickRow::ResumeInsert => s.resume_insert = !s.resume_insert,
+            QuickRow::ResumePowerOn => s.resume_power_on = !s.resume_power_on,
             QuickRow::Turbo => s.turbo = !s.turbo,
             QuickRow::Rewind => s.rewind = !s.rewind,
             QuickRow::GbaBlending => {
@@ -8541,7 +8541,6 @@ impl App {
                 (None, None)
             }
         };
-        let state = state.filter(|_| self.state.eject_save);
         self.state_writer.flush();
         match persist::eject(
             root,
