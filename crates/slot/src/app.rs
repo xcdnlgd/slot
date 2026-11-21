@@ -2518,6 +2518,9 @@ impl App {
         if no_bezel {
             hidden.push(QuickRow::Bezel);
         }
+        if self.overlay_entries(self.playing_platform()).is_empty() {
+            hidden.push(QuickRow::Overlay);
+        }
         if self.scale_choices(self.playing_platform()).len() < 2 {
             hidden.push(QuickRow::Scale);
         }
