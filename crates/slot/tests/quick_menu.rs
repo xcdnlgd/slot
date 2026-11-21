@@ -497,11 +497,13 @@ fn each_platform_keeps_its_own_shader_wraps_and_starts_on_grid_and_simpletex() {
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Named));
     assert_eq!(a.quick_value(QuickRow::GbShader), Some(QuickValue::Named));
     for (btn, want, shown) in [
+        (Btn::Right, Some("LCD"), QuickValue::Named),
         (Btn::Right, Some("LCD3x"), QuickValue::Named),
         (Btn::Right, Some("Simpletex"), QuickValue::Named),
         (Btn::Right, None, QuickValue::Off),
         (Btn::Left, Some("Simpletex"), QuickValue::Named),
         (Btn::Left, Some("LCD3x"), QuickValue::Named),
+        (Btn::Left, Some("LCD"), QuickValue::Named),
         (Btn::Left, Some("Grid"), QuickValue::Named),
         (Btn::Left, Some("Dot"), QuickValue::Named),
         (Btn::Left, None, QuickValue::Off),

@@ -2289,6 +2289,11 @@ fn the_shader_shortcut_steps_the_seated_carts_shader_both_ways_and_names_it() {
     for (action, want, said) in [
         (
             slot_input::Action::ShaderNext,
+            Some("LCD"),
+            slot_ui::Toast::Shader,
+        ),
+        (
+            slot_input::Action::ShaderNext,
             Some("LCD3x"),
             slot_ui::Toast::Shader,
         ),
@@ -2310,6 +2315,11 @@ fn the_shader_shortcut_steps_the_seated_carts_shader_both_ways_and_names_it() {
         (
             slot_input::Action::ShaderPrev,
             Some("LCD3x"),
+            slot_ui::Toast::Shader,
+        ),
+        (
+            slot_input::Action::ShaderPrev,
+            Some("LCD"),
             slot_ui::Toast::Shader,
         ),
         (
