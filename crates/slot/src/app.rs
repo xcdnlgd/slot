@@ -7,10 +7,11 @@ use slot_input::{Action, Btn, RawEvent, MENU_DOUBLE_TAP_MS, MUTE_CHORD_MS};
 use slot_power::{Battery, Charge, LedState, LidPolicy, Power, RepairResult};
 use slot_retro::LinkChannel;
 use slot_store::{
-    format_stamp, parse_stamp, read_slot_state, scan, write_slot_state, BezelPick, Blending, Cart,
-    Collection, Core, GbColors, Platform, Recent, Scale, ShelfMode, ShotDir, ShotEntry, SlotState,
-    StateEntry, StateRing, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX, BRIGHTNESS_MAX,
-    CONTRAST_MAX, DIM_MAX, FF_SPEEDS, RING_MAX, SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
+    format_stamp, parse_stamp, read_slot_state, scan, write_slot_state, BatteryDisplay, BezelPick,
+    Blending, Cart, Collection, Core, GbColors, Platform, Recent, Scale, ShelfMode, ShotDir,
+    ShotEntry, SlotState, StateEntry, StateRing, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
+    BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS, RING_MAX, SATURATION_MAX, SUNLIGHT_MAX,
+    VOLUME_MAX,
 };
 use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
@@ -2704,6 +2705,11 @@ impl App {
             } else {
                 QuickValue::Hide
             }),
+            QuickRow::BatteryDisplay => Some(match self.state.battery_display {
+                BatteryDisplay::Both => QuickValue::Both,
+                BatteryDisplay::Icon => QuickValue::Icon,
+                BatteryDisplay::Percent => QuickValue::Percentage,
+            }),
             QuickRow::WallpaperTint => Some(match self.state.wallpaper_tint {
                 WallpaperTint::Off => QuickValue::Off,
                 WallpaperTint::Low => QuickValue::Low,
@@ -2763,6 +2769,7 @@ impl App {
             | QuickRow::GbaBezel
             | QuickRow::Bezel
             | QuickRow::General
+            | QuickRow::System
             | QuickRow::ShelfPrev
             | QuickRow::ShelfNext
             | QuickRow::ShelfFavorite
@@ -3385,6 +3392,14 @@ impl App {
 
     pub fn set_battery_percent_face(&mut self, face: TexId, w: u32) {
         self.battery_percent = slot_ui::Printed::new(face, w);
+    }
+
+    fn gauge(&self) -> slot_ui::Gauge {
+        slot_ui::Gauge {
+            battery: self.battery,
+            percent: self.battery_percent,
+            display: self.state.battery_display,
+        }
     }
 
     pub fn set_shelf_clock_face(&mut self, face: TexId, w: u32) {
@@ -4859,6 +4874,7 @@ impl App {
             | QuickRow::ScreenGb
             | QuickRow::Shortcuts
             | QuickRow::General
+            | QuickRow::System
             | QuickRow::Network
             | QuickRow::Romm
             | QuickRow::Wifi
@@ -4964,6 +4980,7 @@ impl App {
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
             | QuickRow::ScGuide
+            | QuickRow::BatteryDisplay
             | QuickRow::LidOff => {}
         }
     }
@@ -5143,6 +5160,7 @@ impl App {
                 self.blending_pending = Some(self.blending_in_play());
             }
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
+            QuickRow::BatteryDisplay => s.battery_display = s.battery_display.step(right),
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
             | QuickRow::Brightness
@@ -5189,6 +5207,7 @@ impl App {
             | QuickRow::Scale
             | QuickRow::Bezel
             | QuickRow::General
+            | QuickRow::System
             | QuickRow::ShelfPrev
             | QuickRow::ShelfNext
             | QuickRow::ShelfFavorite
@@ -6386,20 +6405,14 @@ impl App {
                 } else {
                     draw_footer(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.bolt,
                         self.shelf_clock,
                         footer_ink(self.light()),
                         out,
                     );
                     if self.wifi_up() {
-                        slot_ui::draw_wifi_icon(
-                            self.canvas(),
-                            self.battery_percent,
-                            self.wifi_face(),
-                            out,
-                        );
+                        slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
                     }
                 }
                 if let Some(picker) = self.core_picker_shown() {
@@ -6459,8 +6472,7 @@ impl App {
                 if let Some((g, _)) = &self.guide {
                     g.draw(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.hud_bolt,
                         self.shelf_clock,
                         out,
@@ -6471,8 +6483,7 @@ impl App {
                 if let Some(v) = &self.shot_viewer {
                     v.draw(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.hud_bolt,
                         self.shelf_clock,
                         out,
@@ -6485,8 +6496,7 @@ impl App {
                     p.draw_photo(self.canvas(), out);
                     p.draw_chrome(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.hud_bolt,
                         self.shelf_clock,
                         out,
@@ -6538,8 +6548,7 @@ impl App {
             if row.page() != QuickRow::PLAY_SCREEN {
                 slot_ui::draw_corners(
                     self.canvas(),
-                    self.battery,
-                    self.battery_percent,
+                    self.gauge(),
                     self.hud_bolt,
                     self.shelf_clock,
                     out,
@@ -6633,15 +6642,14 @@ impl App {
         }
         draw_footer(
             self.canvas(),
-            self.battery,
-            self.battery_percent,
+            self.gauge(),
             self.bolt,
             self.shelf_clock,
             footer_ink(self.light()),
             out,
         );
         if self.wifi_up() {
-            slot_ui::draw_wifi_icon(self.canvas(), self.battery_percent, self.wifi_face(), out);
+            slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
         }
         shift_down(&mut out[start..], self.menu_footer_offset());
     }
@@ -11805,7 +11813,7 @@ impl App {
             UpdateState::Failed(f) => {
                 let (title, detail) = match f {
                     UpdateFail::NoWifi => {
-                        ("Could not join Wi-Fi", "Check Wi-Fi in the General menu.")
+                        ("Could not join Wi-Fi", "Check Wi-Fi in the System menu.")
                     }
                     UpdateFail::Offline => (
                         "Could not connect",

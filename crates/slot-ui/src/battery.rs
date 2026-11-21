@@ -1,5 +1,6 @@
 use slot_gfx::{Draw, TexId};
 use slot_power::{Battery, Charge};
+use slot_store::BatteryDisplay;
 
 use crate::footer::Printed;
 use crate::plate::HINT_H;
@@ -18,18 +19,55 @@ const BOLT_W: f32 = 14.0;
 const BOLT_H: f32 = 14.0;
 const BOLT_GAP: f32 = 5.0;
 const _: () = assert!(BOLT_GAP > 0.0);
-pub const GAUGE_ROW_W: f32 = BOLT_W + BOLT_GAP + GAUGE_W + NUB_W + GAP;
+
+#[derive(Copy, Clone, Default, PartialEq, Eq, Debug)]
+pub struct Gauge {
+    pub battery: Option<Battery>,
+    pub percent: Printed,
+    pub display: BatteryDisplay,
+}
+
+impl Gauge {
+    fn text(self) -> Printed {
+        match self.display.percent() {
+            true => self.percent,
+            false => Printed::default(),
+        }
+    }
+
+    fn capsule_w(self) -> f32 {
+        match self.display.icon() {
+            true => GAUGE_W + NUB_W,
+            false => 0.0,
+        }
+    }
+
+    fn text_x(self) -> f32 {
+        BOLT_W
+            + BOLT_GAP
+            + match self.display.icon() {
+                true => self.capsule_w() + GAP,
+                false => 0.0,
+            }
+    }
+
+    pub fn row_w(self) -> f32 {
+        match self.text().w {
+            0 => BOLT_W + BOLT_GAP + self.capsule_w(),
+            w => self.text_x() + w as f32,
+        }
+    }
+}
 
 pub fn draw_gauge(
     x: f32,
     y: f32,
-    battery: Option<Battery>,
-    percent: Printed,
+    gauge: Gauge,
     bolt: Option<TexId>,
     ink: [u8; 3],
     out: &mut Vec<Draw>,
 ) {
-    let Some(b) = battery else {
+    let Some(b) = gauge.battery else {
         return;
     };
     let colour = [
@@ -55,26 +93,29 @@ pub fn draw_gauge(
     let right = left + width;
     let bottom = top + height;
 
-    rect(left, top, width, wall, out);
-    rect(left, bottom - wall, width, wall, out);
-    rect(left, top, wall, height, out);
-    rect(right - wall, top, wall, height, out);
+    let mut nub_w = 0.0;
+    if gauge.display.icon() {
+        rect(left, top, width, wall, out);
+        rect(left, bottom - wall, width, wall, out);
+        rect(left, top, wall, height, out);
+        rect(right - wall, top, wall, height, out);
 
-    let nub_w = NUB_W.round().max(1.0);
-    let nub_h = NUB_H.round().max(1.0);
-    let nub_y = (top + (height - nub_h) / 2.0).round();
-    rect(right, nub_y, nub_w, nub_h, out);
+        nub_w = NUB_W.round().max(1.0);
+        let nub_h = NUB_H.round().max(1.0);
+        let nub_y = (top + (height - nub_h) / 2.0).round();
+        rect(right, nub_y, nub_w, nub_h, out);
 
-    let inner = width - 4.0 * wall;
-    let fill = inner * f32::from(b.percent.min(100)) / 100.0;
-    if fill > 0.0 {
-        rect(
-            left + 2.0 * wall,
-            top + 2.0 * wall,
-            fill,
-            height - 4.0 * wall,
-            out,
-        );
+        let inner = width - 4.0 * wall;
+        let fill = inner * f32::from(b.percent.min(100)) / 100.0;
+        if fill > 0.0 {
+            rect(
+                left + 2.0 * wall,
+                top + 2.0 * wall,
+                fill,
+                height - 4.0 * wall,
+                out,
+            );
+        }
     }
 
     if let (Charge::Charging, Some(tex)) = (b.charge, bolt) {
@@ -88,8 +129,13 @@ pub fn draw_gauge(
         });
     }
 
+    let percent = gauge.text();
     if percent.w > 0 {
-        let px = right + nub_w + GAP;
+        let px = if gauge.display.icon() {
+            right + nub_w + GAP
+        } else {
+            bolt_x + gauge.text_x()
+        };
         let py = (top + (height - HINT_H as f32) / 2.0).round();
         out.push(match percent.face {
             Some(tex) => Draw::Tex {

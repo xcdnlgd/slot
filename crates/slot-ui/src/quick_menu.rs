@@ -133,10 +133,12 @@ pub enum QuickRow {
     RommStatus,
     RommPairedServer,
     RommDisconnect,
+    BatteryDisplay,
+    System,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 124] = [
+    pub const ALL: [QuickRow; 126] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -261,37 +263,40 @@ impl QuickRow {
         QuickRow::RommStatus,
         QuickRow::RommPairedServer,
         QuickRow::RommDisconnect,
+        QuickRow::BatteryDisplay,
+        QuickRow::System,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
         QuickRow::General,
-        QuickRow::Screen,
         QuickRow::Game,
         QuickRow::Controls,
+        QuickRow::Screen,
         QuickRow::Network,
-        QuickRow::About,
+        QuickRow::System,
     ];
 
-    pub const GENERAL: [QuickRow; 9] = [
+    pub const GENERAL: [QuickRow; 6] = [
         QuickRow::Theme,
         QuickRow::Wallpaper,
         QuickRow::WallpaperTint,
         QuickRow::ShelfMode,
         QuickRow::Recents,
         QuickRow::ShowTitles,
-        QuickRow::LidOff,
+    ];
+
+    pub const SYSTEM: [QuickRow; 6] = [
         QuickRow::Wifi,
         QuickRow::DateTime,
+        QuickRow::LidOff,
+        QuickRow::BatteryDisplay,
+        QuickRow::CheckUpdates,
+        QuickRow::About,
     ];
 
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
 
-    pub const NETWORK: [QuickRow; 4] = [
-        QuickRow::Server,
-        QuickRow::Romm,
-        QuickRow::FetchArt,
-        QuickRow::CheckUpdates,
-    ];
+    pub const NETWORK: [QuickRow; 3] = [QuickRow::Server, QuickRow::Romm, QuickRow::FetchArt];
 
     pub const ROMM: [QuickRow; 8] = [
         QuickRow::RommProtocol,
@@ -496,17 +501,18 @@ impl QuickRow {
             | QuickRow::ResumePowerOn => &QuickRow::GAME,
             QuickRow::Wallpaper
             | QuickRow::WallpaperTint
-            | QuickRow::DateTime
             | QuickRow::Theme
             | QuickRow::Recents
             | QuickRow::ShelfMode
-            | QuickRow::ShowTitles
+            | QuickRow::ShowTitles => &QuickRow::GENERAL,
+            QuickRow::Wifi
+            | QuickRow::DateTime
             | QuickRow::LidOff
-            | QuickRow::Wifi => &QuickRow::GENERAL,
+            | QuickRow::BatteryDisplay
+            | QuickRow::CheckUpdates
+            | QuickRow::About => &QuickRow::SYSTEM,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
-            QuickRow::CheckUpdates | QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server => {
-                &QuickRow::NETWORK
-            }
+            QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server => &QuickRow::NETWORK,
             QuickRow::RommProtocol
             | QuickRow::RommServer
             | QuickRow::RommPort
@@ -558,6 +564,7 @@ impl QuickRow {
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),
             QuickRow::ScSave => Some(QuickRow::Shortcuts),
             QuickRow::Theme => Some(QuickRow::General),
+            QuickRow::Wifi => Some(QuickRow::System),
             QuickRow::Server => Some(QuickRow::Network),
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
@@ -599,6 +606,7 @@ impl QuickRow {
             QuickRow::PlayControls => Some(QuickRow::CONTROLS[0]),
             QuickRow::Shortcuts => Some(QuickRow::SHORTCUTS[0]),
             QuickRow::General => Some(QuickRow::GENERAL[0]),
+            QuickRow::System => Some(QuickRow::SYSTEM[0]),
             QuickRow::Network => Some(QuickRow::NETWORK[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
@@ -670,7 +678,9 @@ impl QuickRow {
             QuickRow::Guide => "Guide",
             QuickRow::Settings => "Settings",
             QuickRow::ExitGame => "Exit Game",
-            QuickRow::General => "General",
+            QuickRow::General => "Shelf",
+            QuickRow::System => "System",
+            QuickRow::BatteryDisplay => "Battery Display",
             QuickRow::LidOff => "Lid Power Off",
             QuickRow::FetchArt => "Fetch Missing Art",
             QuickRow::Network => "Tools",
@@ -771,6 +781,7 @@ impl QuickRow {
                 | QuickRow::PlayScreen
                 | QuickRow::PlayGameplay
                 | QuickRow::General
+                | QuickRow::System
                 | QuickRow::Controls
                 | QuickRow::ControlsShelf
                 | QuickRow::ControlsCollections
@@ -914,10 +925,13 @@ pub enum QuickValue {
     Http,
     All,
     Collections,
+    Both,
+    Icon,
+    Percentage,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 46] = [
+    pub const ALL: [QuickValue; 49] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -964,6 +978,9 @@ impl QuickValue {
         QuickValue::Http,
         QuickValue::All,
         QuickValue::Collections,
+        QuickValue::Both,
+        QuickValue::Icon,
+        QuickValue::Percentage,
     ];
 
     pub const LEVELS: [QuickValue; 16] = [
@@ -1046,6 +1063,9 @@ impl QuickValue {
             QuickValue::Ghosting => "Ghosting",
             QuickValue::Https => "HTTPS",
             QuickValue::Http => "HTTP",
+            QuickValue::Both => "Both",
+            QuickValue::Icon => "Icon",
+            QuickValue::Percentage => "Percentage",
         }
     }
 

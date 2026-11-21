@@ -7,8 +7,8 @@ use common::{
 use slot::app::{App, Phase};
 use slot_input::{Action, Btn};
 use slot_store::{
-    read_slot_state, write_slot_state, Appearance, BezelPick, Blending, GbColors, GbPalette,
-    Platform, Scale, SlotState, WallpaperPick, Zone,
+    read_slot_state, write_slot_state, Appearance, BatteryDisplay, BezelPick, Blending, GbColors,
+    GbPalette, Platform, Scale, SlotState, WallpaperPick, Zone,
 };
 use slot_ui::{
     Draw, Icon, QuickMenuFaces, QuickRow, QuickValue, TexId, HINT_EDGE, MENU_PAD, MOUTH_H, PANEL_H,
@@ -235,16 +235,16 @@ fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
     press(&mut a, Btn::Up);
     assert_eq!(
         a.quick_menu(),
-        Some(QuickRow::About),
+        Some(QuickRow::System),
         "up from the top did not wrap to the bottom"
     );
     for want in [
         QuickRow::General,
-        QuickRow::Screen,
         QuickRow::Game,
         QuickRow::Controls,
+        QuickRow::Screen,
         QuickRow::Network,
-        QuickRow::About,
+        QuickRow::System,
         QuickRow::General,
     ] {
         press(&mut a, Btn::Down);
@@ -606,22 +606,27 @@ fn select_start_on_about_still_restarts() {
 }
 
 #[test]
-fn network_sits_between_controls_and_about() {
+fn system_sits_after_the_network_tools() {
     let at = |row| QuickRow::MAIN.iter().position(|r| *r == row);
-    assert_eq!(at(QuickRow::Network), at(QuickRow::Controls).map(|i| i + 1));
-    assert_eq!(at(QuickRow::About), at(QuickRow::Network).map(|i| i + 1));
+    assert_eq!(at(QuickRow::Network), at(QuickRow::Screen).map(|i| i + 1));
+    assert_eq!(at(QuickRow::System), at(QuickRow::Network).map(|i| i + 1));
     assert_eq!(QuickRow::Network.label(), "Tools");
     assert_eq!(
         QuickRow::NETWORK,
-        [
-            QuickRow::Server,
-            QuickRow::Romm,
-            QuickRow::FetchArt,
-            QuickRow::CheckUpdates
-        ]
+        [QuickRow::Server, QuickRow::Romm, QuickRow::FetchArt]
     );
     assert_eq!(QuickRow::WIFI, [QuickRow::WifiPower, QuickRow::Networks]);
-    assert_eq!(QuickRow::GENERAL.last(), Some(&QuickRow::DateTime));
+    assert_eq!(
+        QuickRow::SYSTEM,
+        [
+            QuickRow::Wifi,
+            QuickRow::DateTime,
+            QuickRow::LidOff,
+            QuickRow::BatteryDisplay,
+            QuickRow::CheckUpdates,
+            QuickRow::About
+        ]
+    );
     let (_d, mut a, _) = on_carousel();
     common::connect(&mut a);
     open_at(&mut a, QuickRow::Network);
@@ -635,16 +640,11 @@ fn network_sits_between_controls_and_about() {
 fn tools_holds_the_network_tools() {
     assert_eq!(
         QuickRow::NETWORK,
-        [
-            QuickRow::Server,
-            QuickRow::Romm,
-            QuickRow::FetchArt,
-            QuickRow::CheckUpdates
-        ]
+        [QuickRow::Server, QuickRow::Romm, QuickRow::FetchArt]
     );
     assert_eq!(
         QuickRow::NETWORK.map(QuickRow::label),
-        ["Gamebit", "RomM", "Fetch Missing Art", "Check for Updates"]
+        ["Gamebit", "RomM", "Fetch Missing Art"]
     );
     assert_eq!(QuickRow::WIFI.map(QuickRow::label), ["Wi-Fi", "Network"]);
     assert_eq!(QuickRow::Wifi.label(), "Wi-Fi");
@@ -1005,7 +1005,6 @@ fn the_carousel_menu_keeps_the_empty_footer_where_the_shelf_left_it() {
     );
     assert!(!drawn(&open, 403), "Resume is on the carousel menu");
     press(&mut a, Btn::Down);
-    press(&mut a, Btn::Down);
     press(&mut a, Btn::A);
     assert_eq!(a.quick_menu(), Some(QuickRow::FastForward));
     for _ in 0..30 {
@@ -1075,13 +1074,14 @@ fn only_the_selected_rows_value_is_lit() {
         "rumble's ON is not grey"
     );
     press(&mut a, Btn::B);
-    for _ in QuickRow::General.position(&[])..QuickRow::Game.position(&[]) {
-        press(&mut a, Btn::Up);
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
     }
-    press(&mut a, Btn::A);
-    for _ in 0..QuickRow::Wifi.position(&a.hidden_rows()) {
+    a.apply(Action::QuickMenu);
+    while a.quick_menu() != Some(QuickRow::System) {
         press(&mut a, Btn::Down);
     }
+    press(&mut a, Btn::A);
     let out = frame(&a);
     assert!(drawn(&out, 500), "the date and time is not grey");
 
@@ -1698,4 +1698,28 @@ fn a_shader_saved_for_gba_survives_on_a_three_by_two_panel() {
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Named));
     a.set_panel((640, 480));
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Named));
+}
+
+#[test]
+fn battery_display_steps_both_icon_percentage_and_saves() {
+    let (d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::BatteryDisplay);
+    assert_eq!(
+        a.quick_value(QuickRow::BatteryDisplay),
+        Some(QuickValue::Both)
+    );
+    for (want, shown) in [
+        (BatteryDisplay::Icon, QuickValue::Icon),
+        (BatteryDisplay::Percent, QuickValue::Percentage),
+        (BatteryDisplay::Both, QuickValue::Both),
+    ] {
+        press(&mut a, Btn::Right);
+        assert_eq!(read_slot_state(d.path()).battery_display, want);
+        assert_eq!(a.quick_value(QuickRow::BatteryDisplay), Some(shown));
+    }
+    press(&mut a, Btn::Left);
+    assert_eq!(
+        read_slot_state(d.path()).battery_display,
+        BatteryDisplay::Percent
+    );
 }

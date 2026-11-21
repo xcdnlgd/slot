@@ -82,7 +82,7 @@ fn the_fast_forward_row_offers_off_a_slow_speed_and_the_four_ceilings() {
 fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(
         QuickRow::MAIN.map(QuickRow::label),
-        ["General", "Screen", "Gameplay", "Controls", "Tools", "About"]
+        ["Shelf", "Gameplay", "Controls", "Screen", "Tools", "System"]
     );
     assert_eq!(
         QuickRow::GENERAL.map(QuickRow::label),
@@ -92,15 +92,23 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Wallpaper Tint",
             "Shelf Mode",
             "Recents",
-            "Game Titles",
-            "Lid Power Off",
+            "Game Titles"
+        ]
+    );
+    assert_eq!(
+        QuickRow::SYSTEM.map(QuickRow::label),
+        [
             "Wi-Fi",
-            "Date & Time"
+            "Date & Time",
+            "Lid Power Off",
+            "Battery Display",
+            "Check for Updates",
+            "About"
         ]
     );
     assert_eq!(
         QuickRow::NETWORK.map(QuickRow::label),
-        ["Gamebit", "RomM", "Fetch Missing Art", "Check for Updates"]
+        ["Gamebit", "RomM", "Fetch Missing Art"]
     );
     assert_eq!(
         QuickRow::CONTROL_PAGES.map(QuickRow::label),
@@ -202,7 +210,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::RommServer,
             QuickRow::RommPort,
             QuickRow::RommPair,
-            QuickRow::RommDisconnect
+            QuickRow::RommDisconnect,
+            QuickRow::System
         ]
     );
     for page in [
@@ -211,6 +220,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         &QuickRow::SCREEN_GENERAL[..],
         &QuickRow::GAME[..],
         &QuickRow::GENERAL[..],
+        &QuickRow::SYSTEM[..],
         &QuickRow::NETWORK[..],
         &QuickRow::ROMM[..],
         &QuickRow::PLAY[..],
@@ -231,7 +241,7 @@ fn a_hidden_row_is_stepped_over_and_takes_no_place() {
     let hidden = [QuickRow::WallpaperTint, QuickRow::DateTime];
     assert_eq!(QuickRow::Wallpaper.down(&hidden), QuickRow::ShelfMode);
     assert_eq!(QuickRow::ShelfMode.up(&hidden), QuickRow::Wallpaper);
-    assert_eq!(QuickRow::Theme.up(&hidden), QuickRow::Wifi);
+    assert_eq!(QuickRow::Theme.up(&hidden), QuickRow::ShowTitles);
     assert_eq!(QuickRow::ShelfMode.position(&hidden), 2);
     assert_eq!(QuickRow::Wallpaper.down(&[]), QuickRow::WallpaperTint);
     assert_eq!(QuickRow::ShelfMode.position(&[]), 3);
@@ -293,6 +303,9 @@ fn the_values_read_as_the_menu_prints_them() {
             "HTTP",
             "All",
             "Collections",
+            "Both",
+            "Icon",
+            "Percentage",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
@@ -463,6 +476,7 @@ fn in_game_rows_read_as_the_menu_shows_them() {
         assert!(!row.centred(), "{row:?}");
     }
     assert!(QuickRow::General.centred());
+    assert!(QuickRow::System.centred());
     assert!(!QuickRow::Rumble.centred());
 }
 
@@ -614,10 +628,10 @@ fn fetch_legends_are_built_like_the_other_prompts() {
 }
 
 #[test]
-fn fetch_art_sits_above_check_for_updates_on_the_network_page() {
+fn fetch_art_sits_last_on_the_network_page() {
     assert_eq!(
         slot_ui::QuickRow::NETWORK.last(),
-        Some(&slot_ui::QuickRow::CheckUpdates)
+        Some(&slot_ui::QuickRow::FetchArt)
     );
     assert_eq!(slot_ui::QuickRow::NETWORK[2], slot_ui::QuickRow::FetchArt);
     assert_eq!(slot_ui::QuickRow::FetchArt.label(), "Fetch Missing Art");
@@ -645,7 +659,7 @@ fn server_sits_first_on_the_tools_page() {
     assert!(!QuickRow::MAIN.contains(&QuickRow::Server));
     assert_eq!(QuickRow::Server.parent(), Some(QuickRow::Network));
     assert_eq!(QuickRow::MAIN.len(), 6);
-    assert_eq!(QuickRow::NETWORK.len(), 4);
+    assert_eq!(QuickRow::NETWORK.len(), 3);
     assert_eq!(QuickRow::Server.label(), "Gamebit");
     assert!(QuickRow::Server.opens());
     assert!(QuickRow::Server.page() == QuickRow::NETWORK);
@@ -709,4 +723,35 @@ fn the_collections_page_lists_previous_and_next() {
         .collect();
     assert_eq!(labels, ["Previous", "Next"]);
     assert_eq!(QuickRow::CollNext.page(), &QuickRow::COLLECTION_KEYS[..]);
+}
+
+#[test]
+fn the_battery_display_sits_above_check_for_updates_on_the_system_page() {
+    let at = |r: QuickRow| QuickRow::SYSTEM.iter().position(|g| *g == r);
+    assert_eq!(
+        at(QuickRow::CheckUpdates),
+        at(QuickRow::BatteryDisplay).map(|i| i + 1)
+    );
+    assert_eq!(QuickRow::BatteryDisplay.label(), "Battery Display");
+    assert_eq!(QuickRow::BatteryDisplay.parent(), Some(QuickRow::System));
+    assert!(!QuickRow::BatteryDisplay.opens());
+    assert_eq!(
+        [QuickValue::Both, QuickValue::Icon, QuickValue::Percentage].map(QuickValue::text),
+        ["Both", "Icon", "Percentage"]
+    );
+}
+
+#[test]
+fn system_holds_wifi_the_clock_lid_power_off_updates_and_about() {
+    assert_eq!(QuickRow::MAIN.last(), Some(&QuickRow::System));
+    assert!(!QuickRow::MAIN.contains(&QuickRow::About));
+    assert_eq!(QuickRow::System.child(), Some(QuickRow::Wifi));
+    for row in QuickRow::SYSTEM {
+        assert_eq!(row.parent(), Some(QuickRow::System), "{row:?}");
+        assert!(!QuickRow::GENERAL.contains(&row), "{row:?}");
+    }
+    assert_eq!(QuickRow::SYSTEM.last(), Some(&QuickRow::About));
+    assert_eq!(QuickRow::WifiPower.parent(), Some(QuickRow::Wifi));
+    assert_eq!(QuickRow::CheckUpdates.parent(), Some(QuickRow::System));
+    assert!(!QuickRow::BatteryDisplay.opens());
 }

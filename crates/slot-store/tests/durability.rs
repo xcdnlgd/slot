@@ -2,9 +2,9 @@ mod common;
 
 use common::tmp_root;
 use slot_store::{
-    atomic_write, read_slot_state, sweep_temps, write_slot_state, Appearance, BezelPick, Blending,
-    Core, GbPalette, Platform, Recent, Scale, ShelfMode, SlotState, WallpaperPick, WallpaperTint,
-    Zone, FF_SPEEDS, FF_SPEED_DEFAULT,
+    atomic_write, read_slot_state, sweep_temps, write_slot_state, Appearance, BatteryDisplay,
+    BezelPick, Blending, Core, GbPalette, Platform, Recent, Scale, ShelfMode, SlotState,
+    WallpaperPick, WallpaperTint, Zone, FF_SPEEDS, FF_SPEED_DEFAULT,
 };
 use tempfile::tempdir;
 
@@ -297,6 +297,7 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             wallpaper_tint: WallpaperTint::Off,
             show_recents: false,
             show_titles: false,
+            battery_display: BatteryDisplay::Both,
             left_stick_dpad: true,
             lid_off_min: None,
             wifi_off: false,

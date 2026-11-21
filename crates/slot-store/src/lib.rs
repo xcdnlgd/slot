@@ -55,10 +55,10 @@ pub use shaders::{
 };
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
-    bezel_for_scale, bezel_scale, read_slot_state, write_slot_state, Appearance, BezelPick,
-    Blending, Recent, Scale, ShelfMode, SlotState, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
-    BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS, FF_SPEED_DEFAULT, LID_OFF_MIN, RECENTS_MAX,
-    SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
+    bezel_for_scale, bezel_scale, read_slot_state, write_slot_state, Appearance, BatteryDisplay,
+    BezelPick, Blending, Recent, Scale, ShelfMode, SlotState, WallpaperPick, WallpaperTint,
+    BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS, FF_SPEED_DEFAULT,
+    LID_OFF_MIN, RECENTS_MAX, SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
 pub use stamp::{
     civil_from_days, days_from_civil, days_in_month, format_stamp, parse_stamp, stamp_now,

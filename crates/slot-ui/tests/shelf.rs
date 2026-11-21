@@ -1,9 +1,17 @@
 use slot_power::{Battery, Charge};
-use slot_store::{Cart, Platform};
+use slot_store::{BatteryDisplay, Cart, Platform};
 use slot_ui::{
-    draw_footer, footer_ink, label_colour, rest_y, Canvas, Draw, GbShell, Printed, Shelf, TexId,
-    CART_H, CART_W, LABEL_W, LABEL_X, LABEL_Y, PANEL_W,
+    draw_footer, footer_ink, label_colour, rest_y, Canvas, Draw, Gauge, GbShell, Printed, Shelf,
+    TexId, CART_H, CART_W, LABEL_W, LABEL_X, LABEL_Y, PANEL_W,
 };
+
+fn gauge(battery: Option<Battery>, percent: Printed) -> Gauge {
+    Gauge {
+        battery,
+        percent,
+        display: BatteryDisplay::Both,
+    }
+}
 
 fn shelf_with(n: usize) -> Shelf {
     Shelf::new(
@@ -429,15 +437,17 @@ fn the_other_direction_letting_go_does_not_stop_the_repeat() {
 
 #[test]
 fn the_gauge_is_white_in_dark_mode_and_black_in_light_mode() {
-    let gauge = |light| {
+    let ink_for = |light| {
         let mut out = Vec::new();
         draw_footer(
             Canvas::DEFAULT,
-            Some(Battery {
-                percent: 68,
-                charge: Charge::Discharging,
-            }),
-            Printed { face: None, w: 30 },
+            gauge(
+                Some(Battery {
+                    percent: 68,
+                    charge: Charge::Discharging,
+                }),
+                Printed { face: None, w: 30 },
+            ),
             None,
             Printed { face: None, w: 40 },
             footer_ink(light),
@@ -450,8 +460,8 @@ fn the_gauge_is_white_in_dark_mode_and_black_in_light_mode() {
             })
             .expect("the gauge did not draw")
     };
-    assert_eq!(gauge(false), [1.0, 1.0, 1.0, 1.0]);
-    assert_eq!(gauge(true), [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(ink_for(false), [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(ink_for(true), [0.0, 0.0, 0.0, 1.0]);
 }
 
 #[test]
@@ -459,11 +469,13 @@ fn the_band_prints_the_charge_at_one_margin_and_the_clock_at_the_other() {
     let mut out = Vec::new();
     draw_footer(
         Canvas::DEFAULT,
-        Some(Battery {
-            percent: 68,
-            charge: Charge::Charging,
-        }),
-        Printed { face: None, w: 30 },
+        gauge(
+            Some(Battery {
+                percent: 68,
+                charge: Charge::Charging,
+            }),
+            Printed { face: None, w: 30 },
+        ),
         Some(TexId::from_raw(1)),
         Printed { face: None, w: 40 },
         [255, 255, 255],
@@ -508,11 +520,13 @@ fn the_footer_does_not_move_the_gauge_when_the_charge_state_changes() {
     let mut idle = Vec::new();
     draw_footer(
         Canvas::DEFAULT,
-        Some(Battery {
-            percent: 68,
-            charge: Charge::Discharging,
-        }),
-        Printed { face: None, w: 30 },
+        gauge(
+            Some(Battery {
+                percent: 68,
+                charge: Charge::Discharging,
+            }),
+            Printed { face: None, w: 30 },
+        ),
         None,
         Printed { face: None, w: 40 },
         [255, 255, 255],
@@ -521,11 +535,13 @@ fn the_footer_does_not_move_the_gauge_when_the_charge_state_changes() {
     let mut charging = Vec::new();
     draw_footer(
         Canvas::DEFAULT,
-        Some(Battery {
-            percent: 68,
-            charge: Charge::Charging,
-        }),
-        Printed { face: None, w: 30 },
+        gauge(
+            Some(Battery {
+                percent: 68,
+                charge: Charge::Charging,
+            }),
+            Printed { face: None, w: 30 },
+        ),
         Some(TexId::from_raw(2)),
         Printed { face: None, w: 40 },
         [255, 255, 255],
@@ -544,8 +560,7 @@ fn a_band_with_no_gauge_still_draws_its_clock() {
     let mut out = Vec::new();
     draw_footer(
         Canvas::DEFAULT,
-        None,
-        Printed::default(),
+        gauge(None, Printed::default()),
         None,
         Printed { face: None, w: 40 },
         [255, 255, 255],
