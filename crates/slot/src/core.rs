@@ -232,16 +232,11 @@ pub fn sunlight_at(local_secs: i64) -> u8 {
     (SUNLIGHT_NOON * (360 - from_noon) / 360).max(0) as u8
 }
 
-pub fn blend_option(which: Core, blending: Blending) -> (&'static str, &'static str) {
-    match (which, blending.on(which)) {
-        (Core::Mgba, Blending::Off) => ("mgba_interframe_blending", "OFF"),
-        (Core::Mgba, Blending::Mix) => ("mgba_interframe_blending", "mix"),
-        (Core::Mgba, Blending::Ghosting) => ("mgba_interframe_blending", "lcd_ghosting"),
-        (Core::Gpsp, Blending::Off) => ("gpsp_frame_mixing", "disabled"),
-        (Core::Gpsp, Blending::Mix | Blending::Ghosting) => ("gpsp_frame_mixing", "enabled"),
-        (Core::Gambatte, Blending::Off) => ("gambatte_mix_frames", "disabled"),
-        (Core::Gambatte, Blending::Mix) => ("gambatte_mix_frames", "mix"),
-        (Core::Gambatte, Blending::Ghosting) => ("gambatte_mix_frames", "lcd_ghosting"),
+pub fn blend_option(which: Core, _blending: Blending) -> (&'static str, &'static str) {
+    match which {
+        Core::Mgba => ("mgba_interframe_blending", "OFF"),
+        Core::Gpsp => ("gpsp_frame_mixing", "disabled"),
+        Core::Gambatte => ("gambatte_mix_frames", "disabled"),
     }
 }
 
@@ -363,17 +358,11 @@ mod tests {
     }
 
     #[test]
-    fn gambatte_spells_blending_and_color_correction() {
-        for (blending, want) in [
-            (Blending::Off, "disabled"),
-            (Blending::Mix, "mix"),
-            (Blending::Ghosting, "lcd_ghosting"),
-        ] {
-            assert_eq!(
-                blend_option(Core::Gambatte, blending),
-                ("gambatte_mix_frames", want)
-            );
-        }
+    fn gambatte_spells_blending_off_and_color_correction() {
+        assert_eq!(
+            blend_option(Core::Gambatte, Blending::Off),
+            ("gambatte_mix_frames", "disabled")
+        );
         assert_eq!(
             colour_option(Core::Gambatte, Platform::Gbc, true),
             Some(("gambatte_gbc_color_correction", "GBC only"))
@@ -389,37 +378,19 @@ mod tests {
     }
 
     #[test]
-    fn each_core_spells_frame_blending_its_own_way() {
-        for (which, blending, want) in [
-            (
-                Core::Mgba,
-                Blending::Off,
-                ("mgba_interframe_blending", "OFF"),
-            ),
-            (
-                Core::Mgba,
-                Blending::Mix,
-                ("mgba_interframe_blending", "mix"),
-            ),
-            (
-                Core::Mgba,
-                Blending::Ghosting,
-                ("mgba_interframe_blending", "lcd_ghosting"),
-            ),
-            (Core::Gpsp, Blending::Off, ("gpsp_frame_mixing", "disabled")),
-            (Core::Gpsp, Blending::Mix, ("gpsp_frame_mixing", "enabled")),
-            (
-                Core::Gpsp,
-                Blending::Ghosting,
-                ("gpsp_frame_mixing", "enabled"),
-            ),
-        ] {
-            assert_eq!(
-                blend_option(which, blending),
-                want,
-                "{which:?} {blending:?}"
-            );
-        }
+    fn each_core_spells_frame_blending_off_its_own_way() {
+        assert_eq!(
+            blend_option(Core::Mgba, Blending::Off),
+            ("mgba_interframe_blending", "OFF")
+        );
+        assert_eq!(
+            blend_option(Core::Gpsp, Blending::Off),
+            ("gpsp_frame_mixing", "disabled")
+        );
+        assert_eq!(
+            blend_option(Core::Gambatte, Blending::Off),
+            ("gambatte_mix_frames", "disabled")
+        );
     }
 
     #[test]

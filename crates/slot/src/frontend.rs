@@ -1080,6 +1080,8 @@ impl Frontend {
         compositor.set_saturation(self.session.app().saturation());
         compositor.set_contrast(self.session.app().contrast());
         compositor.set_picture(self.session.app().picture_rect());
+        compositor.set_lcd(self.session.app().lcd());
+        compositor.set_frame_blend(self.session.app().frame_blend());
         let external = self.session.app().shader_path();
         if external != self.external_path {
             self.external_path = external.clone();
@@ -1109,6 +1111,7 @@ impl Frontend {
             return;
         }
         if let Some([r, g, b]) = self.session.app().blank_panel() {
+            compositor.cut_frame_blend();
             let px = (slot_gfx::SRC_W * slot_gfx::SRC_H) as usize;
             compositor.upload_game(&[b, g, r, 0xff].repeat(px));
         } else if let Some(frame) = self.session.frame() {
