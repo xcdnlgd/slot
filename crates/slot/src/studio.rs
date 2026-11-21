@@ -120,10 +120,6 @@ fn rgb_of(d: [u8; 6]) -> [u8; 3] {
 }
 
 fn writable(cart: &Cart) -> bool {
-    #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
-        return false;
-    }
     let _ = cart;
     true
 }
