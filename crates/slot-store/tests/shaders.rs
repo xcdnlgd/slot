@@ -47,7 +47,7 @@ fn a_platform_folder_wins_over_common_and_a_preset_wins_over_a_source() {
 fn seeding_writes_the_builtins_and_never_overwrites_an_edit() {
     let d = tempfile::tempdir().unwrap();
     seed_builtin_shaders(d.path());
-    for name in ["Grid", "LCD3x", "Dot", "Simpletex"] {
+    for name in ["Grid", "LCD", "LCD3x", "Dot", "Simpletex"] {
         assert!(
             d.path()
                 .join(format!("Shaders/Common/{name}.glslp"))
@@ -65,7 +65,7 @@ fn seeding_writes_the_builtins_and_never_overwrites_an_edit() {
         .into_iter()
         .map(|s| s.name)
         .collect::<Vec<_>>();
-    assert_eq!(names, ["Dot", "Grid", "LCD3x", "Simpletex"]);
+    assert_eq!(names, ["Dot", "Grid", "LCD", "LCD3x", "Simpletex"]);
 
     std::fs::write(d.path().join("Shaders/Common/Grid.glslp"), "mine").unwrap();
     seed_builtin_shaders(d.path());

@@ -27,6 +27,14 @@ fn a_build_with_no_git_still_has_a_serial() {
 }
 
 #[test]
+fn the_current_build_uses_the_repo_version_file() {
+    assert_eq!(
+        Build::current().version,
+        include_str!("../../../VERSION").trim()
+    );
+}
+
+#[test]
 fn the_current_build_is_populated() {
     let b = Build::current();
     assert!(!b.version.is_empty());

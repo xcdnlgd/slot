@@ -20,7 +20,7 @@ pub enum QuickRow {
     GbaColourCorrection,
     GbColourCorrection,
     Game,
-    EjectSave,
+    ResumePowerOn,
     Turbo,
     Rewind,
     GbPalette,
@@ -105,7 +105,7 @@ pub enum QuickRow {
     PlayBlueLight,
     PlaySaturation,
     PlayContrast,
-    AutoLoad,
+    ResumeInsert,
     UndoSave,
     UndoLoad,
     GbaScale,
@@ -133,10 +133,16 @@ pub enum QuickRow {
     RommStatus,
     RommPairedServer,
     RommDisconnect,
+    BatteryDisplay,
+    System,
+    GbaOverlay,
+    GbOverlay,
+    GbcOverlay,
+    Overlay,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 124] = [
+    pub const ALL: [QuickRow; 130] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -148,7 +154,7 @@ impl QuickRow {
         QuickRow::GbaColourCorrection,
         QuickRow::GbColourCorrection,
         QuickRow::Game,
-        QuickRow::EjectSave,
+        QuickRow::ResumePowerOn,
         QuickRow::Turbo,
         QuickRow::Rewind,
         QuickRow::GbPalette,
@@ -233,7 +239,7 @@ impl QuickRow {
         QuickRow::PlayBlueLight,
         QuickRow::PlaySaturation,
         QuickRow::PlayContrast,
-        QuickRow::AutoLoad,
+        QuickRow::ResumeInsert,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
         QuickRow::GbaScale,
@@ -261,37 +267,44 @@ impl QuickRow {
         QuickRow::RommStatus,
         QuickRow::RommPairedServer,
         QuickRow::RommDisconnect,
+        QuickRow::BatteryDisplay,
+        QuickRow::System,
+        QuickRow::GbaOverlay,
+        QuickRow::GbOverlay,
+        QuickRow::GbcOverlay,
+        QuickRow::Overlay,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
         QuickRow::General,
-        QuickRow::Screen,
         QuickRow::Game,
         QuickRow::Controls,
+        QuickRow::Screen,
         QuickRow::Network,
-        QuickRow::About,
+        QuickRow::System,
     ];
 
-    pub const GENERAL: [QuickRow; 9] = [
+    pub const GENERAL: [QuickRow; 6] = [
         QuickRow::Theme,
         QuickRow::Wallpaper,
         QuickRow::WallpaperTint,
         QuickRow::ShelfMode,
         QuickRow::Recents,
         QuickRow::ShowTitles,
-        QuickRow::LidOff,
+    ];
+
+    pub const SYSTEM: [QuickRow; 6] = [
         QuickRow::Wifi,
         QuickRow::DateTime,
+        QuickRow::LidOff,
+        QuickRow::BatteryDisplay,
+        QuickRow::CheckUpdates,
+        QuickRow::About,
     ];
 
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
 
-    pub const NETWORK: [QuickRow; 4] = [
-        QuickRow::Server,
-        QuickRow::Romm,
-        QuickRow::FetchArt,
-        QuickRow::CheckUpdates,
-    ];
+    pub const NETWORK: [QuickRow; 3] = [QuickRow::Server, QuickRow::Romm, QuickRow::FetchArt];
 
     pub const ROMM: [QuickRow; 8] = [
         QuickRow::RommProtocol,
@@ -385,24 +398,27 @@ impl QuickRow {
         QuickRow::Contrast,
     ];
 
-    pub const SCREEN_GBA: [QuickRow; 5] = [
+    pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
+        QuickRow::GbaOverlay,
         QuickRow::GbaColourCorrection,
         QuickRow::GbaBlending,
         QuickRow::GbaBezel,
         QuickRow::GbaScale,
     ];
 
-    pub const SCREEN_GBC: [QuickRow; 5] = [
+    pub const SCREEN_GBC: [QuickRow; 6] = [
         QuickRow::GbcShader,
+        QuickRow::GbcOverlay,
         QuickRow::GbcColourCorrection,
         QuickRow::GbcBlending,
         QuickRow::GbcBezel,
         QuickRow::GbcScale,
     ];
 
-    pub const SCREEN_GB: [QuickRow; 6] = [
+    pub const SCREEN_GB: [QuickRow; 7] = [
         QuickRow::GbShader,
+        QuickRow::GbOverlay,
         QuickRow::GbColourCorrection,
         QuickRow::GbBlending,
         QuickRow::GbPalette,
@@ -417,8 +433,8 @@ impl QuickRow {
         QuickRow::Turbo,
         QuickRow::Rumble,
         QuickRow::LeftStick,
-        QuickRow::AutoLoad,
-        QuickRow::EjectSave,
+        QuickRow::ResumeInsert,
+        QuickRow::ResumePowerOn,
     ];
 
     pub const PLAY: [QuickRow; 9] = [
@@ -439,8 +455,9 @@ impl QuickRow {
         QuickRow::PlayControls,
     ];
 
-    pub const PLAY_SCREEN: [QuickRow; 10] = [
+    pub const PLAY_SCREEN: [QuickRow; 11] = [
         QuickRow::Shader,
+        QuickRow::Overlay,
         QuickRow::Bezel,
         QuickRow::Scale,
         QuickRow::Palette,
@@ -471,16 +488,19 @@ impl QuickRow {
             | QuickRow::PlaySaturation
             | QuickRow::PlayContrast => &QuickRow::PLAY_SCREEN,
             QuickRow::GbaShader
+            | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
             | QuickRow::GbaBlending
             | QuickRow::GbaBezel
             | QuickRow::GbaScale => &QuickRow::SCREEN_GBA,
             QuickRow::GbcShader
+            | QuickRow::GbcOverlay
             | QuickRow::GbcColourCorrection
             | QuickRow::GbcBlending
             | QuickRow::GbcBezel
             | QuickRow::GbcScale => &QuickRow::SCREEN_GBC,
             QuickRow::GbShader
+            | QuickRow::GbOverlay
             | QuickRow::GbColourCorrection
             | QuickRow::GbBlending
             | QuickRow::GbPalette
@@ -492,21 +512,22 @@ impl QuickRow {
             | QuickRow::Turbo
             | QuickRow::Rumble
             | QuickRow::LeftStick
-            | QuickRow::AutoLoad
-            | QuickRow::EjectSave => &QuickRow::GAME,
+            | QuickRow::ResumeInsert
+            | QuickRow::ResumePowerOn => &QuickRow::GAME,
             QuickRow::Wallpaper
             | QuickRow::WallpaperTint
-            | QuickRow::DateTime
             | QuickRow::Theme
             | QuickRow::Recents
             | QuickRow::ShelfMode
-            | QuickRow::ShowTitles
+            | QuickRow::ShowTitles => &QuickRow::GENERAL,
+            QuickRow::Wifi
+            | QuickRow::DateTime
             | QuickRow::LidOff
-            | QuickRow::Wifi => &QuickRow::GENERAL,
+            | QuickRow::BatteryDisplay
+            | QuickRow::CheckUpdates
+            | QuickRow::About => &QuickRow::SYSTEM,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
-            QuickRow::CheckUpdates | QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server => {
-                &QuickRow::NETWORK
-            }
+            QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server => &QuickRow::NETWORK,
             QuickRow::RommProtocol
             | QuickRow::RommServer
             | QuickRow::RommPort
@@ -536,6 +557,7 @@ impl QuickRow {
             QuickRow::CollPrev | QuickRow::CollNext => &QuickRow::COLLECTION_KEYS,
             r if r.carousel_action().is_some() => &QuickRow::SHELF_KEYS,
             QuickRow::Shader
+            | QuickRow::Overlay
             | QuickRow::ColourCorrection
             | QuickRow::Palette
             | QuickRow::Bezel
@@ -558,6 +580,7 @@ impl QuickRow {
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),
             QuickRow::ScSave => Some(QuickRow::Shortcuts),
             QuickRow::Theme => Some(QuickRow::General),
+            QuickRow::Wifi => Some(QuickRow::System),
             QuickRow::Server => Some(QuickRow::Network),
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
@@ -599,6 +622,7 @@ impl QuickRow {
             QuickRow::PlayControls => Some(QuickRow::CONTROLS[0]),
             QuickRow::Shortcuts => Some(QuickRow::SHORTCUTS[0]),
             QuickRow::General => Some(QuickRow::GENERAL[0]),
+            QuickRow::System => Some(QuickRow::SYSTEM[0]),
             QuickRow::Network => Some(QuickRow::NETWORK[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
@@ -650,8 +674,8 @@ impl QuickRow {
             QuickRow::GbColourCorrection => "Color Correction",
             QuickRow::GbcColourCorrection => "Color Correction",
             QuickRow::Game => "Gameplay",
-            QuickRow::AutoLoad => "Load State on Insert",
-            QuickRow::EjectSave => "Save State on Eject",
+            QuickRow::ResumeInsert => "Resume on Insert",
+            QuickRow::ResumePowerOn => "Resume on Power On",
             QuickRow::Turbo => "Turbo Buttons",
             QuickRow::Rewind => "Rewind",
             QuickRow::GbPalette => "Palette",
@@ -670,7 +694,9 @@ impl QuickRow {
             QuickRow::Guide => "Guide",
             QuickRow::Settings => "Settings",
             QuickRow::ExitGame => "Exit Game",
-            QuickRow::General => "General",
+            QuickRow::General => "Shelf",
+            QuickRow::System => "System",
+            QuickRow::BatteryDisplay => "Battery Display",
             QuickRow::LidOff => "Lid Power Off",
             QuickRow::FetchArt => "Fetch Missing Art",
             QuickRow::Network => "Tools",
@@ -748,6 +774,10 @@ impl QuickRow {
             | QuickRow::Blending => "Frame Blending",
             QuickRow::GbaBezel => "Bezel",
             QuickRow::Bezel => "Bezel",
+            QuickRow::GbaOverlay
+            | QuickRow::GbOverlay
+            | QuickRow::GbcOverlay
+            | QuickRow::Overlay => "Overlay",
         }
     }
 
@@ -771,6 +801,7 @@ impl QuickRow {
                 | QuickRow::PlayScreen
                 | QuickRow::PlayGameplay
                 | QuickRow::General
+                | QuickRow::System
                 | QuickRow::Controls
                 | QuickRow::ControlsShelf
                 | QuickRow::ControlsCollections
@@ -914,10 +945,13 @@ pub enum QuickValue {
     Http,
     All,
     Collections,
+    Both,
+    Icon,
+    Percentage,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 46] = [
+    pub const ALL: [QuickValue; 49] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -964,6 +998,9 @@ impl QuickValue {
         QuickValue::Http,
         QuickValue::All,
         QuickValue::Collections,
+        QuickValue::Both,
+        QuickValue::Icon,
+        QuickValue::Percentage,
     ];
 
     pub const LEVELS: [QuickValue; 16] = [
@@ -1046,6 +1083,9 @@ impl QuickValue {
             QuickValue::Ghosting => "Ghosting",
             QuickValue::Https => "HTTPS",
             QuickValue::Http => "HTTP",
+            QuickValue::Both => "Both",
+            QuickValue::Icon => "Icon",
+            QuickValue::Percentage => "Percentage",
         }
     }
 
@@ -1099,6 +1139,7 @@ const POINTER: [&str; 11] = [
 ];
 pub(crate) const POINTER_BLEED: u32 = 4;
 const GROUND_SCRIM: f32 = 0.65;
+const GAME_SCRIM: f32 = 0.8;
 pub(crate) const TYPE_DROP: f32 = 4.0;
 pub(crate) const LEGEND_Y: f32 = 427.0;
 pub(crate) const DIM_INK: [u8; 3] = [0x9a, 0x9a, 0xa4];
@@ -1613,12 +1654,16 @@ pub struct QuickMenu<'a> {
     pub networks: Option<[(TexId, u32, u32); 2]>,
     pub romm: [Option<[(TexId, u32, u32); 2]>; 4],
     pub faces: Option<&'a QuickMenuFaces>,
-    pub ground: Option<(TexId, u32)>,
+    pub ground: Option<MenuGround>,
     pub palette: Option<[(TexId, u32, u32); 2]>,
     pub gba_bezel: Option<[(TexId, u32, u32); 2]>,
     pub gb_bezel: Option<[(TexId, u32, u32); 2]>,
     pub gbc_bezel: Option<[(TexId, u32, u32); 2]>,
     pub bezel: Option<[(TexId, u32, u32); 2]>,
+    pub gba_overlay: Option<[(TexId, u32, u32); 2]>,
+    pub gb_overlay: Option<[(TexId, u32, u32); 2]>,
+    pub gbc_overlay: Option<[(TexId, u32, u32); 2]>,
+    pub overlay: Option<[(TexId, u32, u32); 2]>,
     pub bound: Option<&'a [Option<FacePair>]>,
     pub description: Option<(TexId, u32, u32)>,
     pub over_game: bool,
@@ -1642,7 +1687,7 @@ impl QuickMenu<'_> {
                     y,
                     w: self.canvas.w,
                     h: bottom - y,
-                    colour: [0.0, 0.0, 0.0, GROUND_SCRIM],
+                    colour: [0.0, 0.0, 0.0, GAME_SCRIM],
                 });
             }
         }
@@ -1696,6 +1741,10 @@ impl QuickMenu<'_> {
                     QuickRow::GbBezel => self.gb_bezel.map(|c| c[lit as usize]),
                     QuickRow::GbcBezel => self.gbc_bezel.map(|c| c[lit as usize]),
                     QuickRow::Bezel => self.bezel.map(|c| c[lit as usize]),
+                    QuickRow::GbaOverlay => self.gba_overlay.map(|c| c[lit as usize]),
+                    QuickRow::GbOverlay => self.gb_overlay.map(|c| c[lit as usize]),
+                    QuickRow::GbcOverlay => self.gbc_overlay.map(|c| c[lit as usize]),
+                    QuickRow::Overlay => self.overlay.map(|c| c[lit as usize]),
                     _ if row.binds() => self
                         .bound
                         .and_then(|b| b.get(row.index()).copied().flatten())
@@ -1746,19 +1795,35 @@ impl QuickMenu<'_> {
     }
 }
 
-pub fn draw_menu_ground(canvas: Canvas, ground: Option<(TexId, u32)>, out: &mut Vec<Draw>) {
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct MenuGround {
+    pub tex: TexId,
+    pub w: u32,
+    pub tint: f32,
+}
+
+pub fn draw_menu_ground(canvas: Canvas, ground: Option<MenuGround>, out: &mut Vec<Draw>) {
     let (w, h) = (canvas.w, canvas.h);
     match ground {
-        Some((tex, tex_w)) => {
+        Some(ground) => {
             out.push(Draw::Part {
                 x: 0.0,
                 y: 0.0,
                 w,
                 h,
-                tex,
+                tex: ground.tex,
                 alpha: 1.0,
-                uv: canvas.cover(tex_w as f32),
+                uv: canvas.cover(ground.w as f32),
             });
+            if ground.tint > 0.0 {
+                out.push(Draw::Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w,
+                    h,
+                    colour: [0.0, 0.0, 0.0, ground.tint],
+                });
+            }
             out.push(Draw::Rect {
                 x: 0.0,
                 y: 0.0,

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-pub const DIRS: [&str; 41] = [
+pub const DIRS: [&str; 45] = [
     "BIOS",
     "Bezels",
     "Bezels/GBA",
@@ -25,6 +25,10 @@ pub const DIRS: [&str; 41] = [
     "Labels/GB",
     "Labels/GBC",
     "Logs",
+    "Overlays",
+    "Overlays/GBA",
+    "Overlays/GB",
+    "Overlays/GBC",
     "Saves",
     "Saves/GBA",
     "Saves/GBAV",

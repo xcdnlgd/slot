@@ -7,10 +7,11 @@ use slot_input::{Action, Btn, RawEvent, MENU_DOUBLE_TAP_MS, MUTE_CHORD_MS};
 use slot_power::{Battery, Charge, LedState, LidPolicy, Power, RepairResult};
 use slot_retro::LinkChannel;
 use slot_store::{
-    format_stamp, parse_stamp, read_slot_state, scan, write_slot_state, BezelPick, Blending, Cart,
-    Collection, Core, GbColors, Platform, Recent, Scale, ShelfMode, ShotDir, ShotEntry, SlotState,
-    StateEntry, StateRing, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX, BRIGHTNESS_MAX,
-    CONTRAST_MAX, DIM_MAX, FF_SPEEDS, RING_MAX, SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
+    format_stamp, parse_stamp, read_slot_state, scan, write_slot_state, BatteryDisplay, BezelPick,
+    Blending, Cart, Collection, Core, GbColors, Platform, Recent, Scale, ShelfMode, ShotDir,
+    ShotEntry, SlotState, StateEntry, StateRing, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
+    BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS, RING_MAX, SATURATION_MAX, SUNLIGHT_MAX,
+    VOLUME_MAX,
 };
 use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
@@ -78,6 +79,9 @@ const BLANK_DIM: f32 = 0.1;
 const VOLUME_STEP: u8 = 5;
 
 const AUTOSAVE_MS: Millis = 60_000;
+const PEEK_IN_MS: Millis = 120;
+const PEEK_HOLD_MS: Millis = 680;
+const PEEK_OUT_MS: Millis = 200;
 const RESUME_MS: Millis = 300_000;
 const SETTLED_MS: Millis = 10_000;
 const CARD_CHECK_MS: Millis = 2_000;
@@ -466,6 +470,7 @@ enum UpdateState {
     Cancelling(Release, u64),
     Closing(Release),
     Failed(UpdateFail),
+    CheckFailed,
     Notice(NetNotice),
 }
 
@@ -570,7 +575,7 @@ pub struct App {
     core_board_face: Option<TexId>,
     core_interior_face: Option<TexId>,
     core_lid_face: Option<TexId>,
-    core_faces_stem: Option<String>,
+    core_faces_for: Option<(Platform, String)>,
     core_socket_faces: Vec<TexId>,
     core_chip_faces: Vec<TexId>,
     core_blank_chip_face: Option<TexId>,
@@ -641,6 +646,8 @@ pub struct App {
     pub romm: crate::romm::RommConf,
     quick_palette_faces: Option<[(TexId, u32, u32); 2]>,
     quick_bezel_faces: [Option<[(TexId, u32, u32); 2]>; 3],
+    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 3],
+    overlay_cache: std::sync::Mutex<Vec<OverlayScan>>,
     game_bezel: Option<TexId>,
     bezel_hole: Option<(i32, i32, u32, u32)>,
     in_game_menu: Option<QuickRow>,
@@ -648,6 +655,7 @@ pub struct App {
     footer_row: Option<QuickRow>,
     states_from_menu: bool,
     menu_tap: Option<(Millis, Option<QuickRow>)>,
+    tint_peek: Option<Millis>,
     sticker_face: Option<TexId>,
     ground: Option<TexId>,
     blur: Option<TexId>,
@@ -838,19 +846,19 @@ fn shelves_of(carts: Vec<Cart>, collections: usize) -> Vec<(Rack, Shelf)> {
         .collect()
 }
 
+const SHELF_FALLBACK_WALLPAPER: &str = "default";
+
 fn wallpaper_of_rack(rack: Rack, files: &[String]) -> Option<String> {
-    let rack = match rack {
-        Rack::Collection(_) => Rack::Favorites,
-        rack => rack,
-    };
     std::iter::once(rack)
         .chain(rack.platform().map(|p| Rack::Of(p.hardware())))
-        .find_map(|rack| {
+        .map(|rack| rack.key())
+        .chain(std::iter::once(SHELF_FALLBACK_WALLPAPER.to_owned()))
+        .find_map(|key| {
             files
                 .iter()
                 .find(|file| {
                     file.rsplit_once('.')
-                        .is_some_and(|(stem, _)| stem.eq_ignore_ascii_case(&rack.key()))
+                        .is_some_and(|(stem, _)| stem.eq_ignore_ascii_case(&key))
                 })
                 .cloned()
         })
@@ -1049,7 +1057,7 @@ impl App {
             core_board_face: None,
             core_interior_face: None,
             core_lid_face: None,
-            core_faces_stem: None,
+            core_faces_for: None,
             core_socket_faces: Vec::new(),
             core_chip_faces: Vec::new(),
             core_blank_chip_face: None,
@@ -1120,6 +1128,8 @@ impl App {
             romm: crate::romm::RommConf::default(),
             quick_palette_faces: None,
             quick_bezel_faces: [None, None, None],
+            quick_overlay_faces: [None, None, None],
+            overlay_cache: std::sync::Mutex::new(Vec::new()),
             game_bezel: None,
             bezel_hole: None,
             in_game_menu: None,
@@ -1127,6 +1137,7 @@ impl App {
             footer_row: None,
             states_from_menu: false,
             menu_tap: None,
+            tint_peek: None,
             sticker_face: None,
             ground: None,
             blur: None,
@@ -1192,6 +1203,8 @@ impl App {
         app.root = Some(root.to_path_buf());
         app.loading = loading;
         app.state = read_slot_state(root);
+        app.give_wallpapers(root);
+        tell_libc_the_zone(app.state.zone);
         app.romm = crate::romm::RommConf::load(root);
         app.gifts = crate::romm::Gifts::load(root);
         app.carousel = read_carousel(root);
@@ -1247,7 +1260,7 @@ impl App {
             Some((at, i)) => {
                 self.shelf_at = at;
                 self.shelf_mut().select(i);
-                self.insert(!self.state.auto_load);
+                self.insert(!self.state.resume_power_on);
                 if let Phase::Inserting { resumed, t, .. } = &mut self.phase {
                     *resumed = true;
                     *t = INSERT_S;
@@ -1325,6 +1338,7 @@ impl App {
             return;
         };
         self.land_on(to);
+        self.note_shelf();
     }
 
     fn land_on(&mut self, to: usize) {
@@ -1475,7 +1489,7 @@ impl App {
             (ShelfMode::All, Rack::Favorites) => self.stack_landing(),
             (ShelfMode::Collections, Rack::Of(_)) if !self.shows_systems() => None,
             (_, Rack::Of(Platform::Gbav)) => None,
-            (_, Rack::Of(Platform::Gba)) => self.video_stack().first().copied(),
+            (_, Rack::Of(Platform::Gba)) => self.video_landing(),
             _ => (!shelf.carts.is_empty()).then_some(at),
         }
     }
@@ -1490,6 +1504,19 @@ impl App {
             .filter_map(|p| self.rack_at(Rack::Of(p)))
             .filter(|&at| !self.shelves[at].1.carts.is_empty())
             .collect()
+    }
+
+    fn video_landing(&self) -> Option<usize> {
+        let stack = self.video_stack();
+        let want = Rack::Of(match self.state.gba_video {
+            true => Platform::Gbav,
+            false => Platform::Gba,
+        });
+        stack
+            .iter()
+            .copied()
+            .find(|&at| self.shelves[at].0 == want)
+            .or(stack.first().copied())
     }
 
     fn shows_systems(&self) -> bool {
@@ -2369,6 +2396,11 @@ impl App {
     }
 
     fn note_collection(&mut self) {
+        self.state.gba_video = match self.shelves[self.shelf_at].0 {
+            Rack::Of(Platform::Gba) => false,
+            Rack::Of(Platform::Gbav) => true,
+            _ => self.state.gba_video,
+        };
         self.state.collection = match self.shelves[self.shelf_at].0 {
             Rack::Collection(i) => Some(self.collections[i].name.clone()),
             Rack::Favorites => None,
@@ -2429,6 +2461,7 @@ impl App {
             }
         }
         self.state.zone = zone;
+        tell_libc_the_zone(zone);
         self.state.clock_24h = clock_24h;
         self.state.network_time = network_time;
         self.state.clock_set = true;
@@ -2484,6 +2517,9 @@ impl App {
         }
         if no_bezel {
             hidden.push(QuickRow::Bezel);
+        }
+        if self.overlay_entries(self.playing_platform()).is_empty() {
+            hidden.push(QuickRow::Overlay);
         }
         if self.scale_choices(self.playing_platform()).len() < 2 {
             hidden.push(QuickRow::Scale);
@@ -2664,8 +2700,8 @@ impl App {
             )),
             QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
             QuickRow::LeftStick => Some(QuickValue::flag(self.state.left_stick_dpad)),
-            QuickRow::AutoLoad => Some(QuickValue::flag(self.state.auto_load)),
-            QuickRow::EjectSave => Some(QuickValue::flag(self.state.eject_save)),
+            QuickRow::ResumeInsert => Some(QuickValue::flag(self.state.resume_insert)),
+            QuickRow::ResumePowerOn => Some(QuickValue::flag(self.state.resume_power_on)),
             QuickRow::Turbo => Some(QuickValue::flag(self.state.turbo)),
             QuickRow::Rewind => Some(QuickValue::flag(self.state.rewind)),
             QuickRow::Recents => Some(if self.state.show_recents {
@@ -2681,6 +2717,11 @@ impl App {
                 QuickValue::Show
             } else {
                 QuickValue::Hide
+            }),
+            QuickRow::BatteryDisplay => Some(match self.state.battery_display {
+                BatteryDisplay::Both => QuickValue::Both,
+                BatteryDisplay::Icon => QuickValue::Icon,
+                BatteryDisplay::Percent => QuickValue::Percentage,
             }),
             QuickRow::WallpaperTint => Some(match self.state.wallpaper_tint {
                 WallpaperTint::Off => QuickValue::Off,
@@ -2739,8 +2780,13 @@ impl App {
             | QuickRow::GbBezel
             | QuickRow::GbcBezel
             | QuickRow::GbaBezel
+            | QuickRow::GbaOverlay
+            | QuickRow::GbOverlay
+            | QuickRow::GbcOverlay
+            | QuickRow::Overlay
             | QuickRow::Bezel
             | QuickRow::General
+            | QuickRow::System
             | QuickRow::ShelfPrev
             | QuickRow::ShelfNext
             | QuickRow::ShelfFavorite
@@ -2918,6 +2964,91 @@ impl App {
             .unwrap_or(BezelPick::None)
     }
 
+    pub fn overlay_frame(&self) -> (u32, u32) {
+        let size = self.game_size();
+        (size.w, size.h)
+    }
+
+    pub fn overlay_entries(&self, platform: Platform) -> Vec<slot_store::OverlayEntry> {
+        let frame = self.overlay_frame();
+        let Some(root) = self.root() else {
+            return Vec::new();
+        };
+        let now = std::time::Instant::now();
+        let mut cache = self
+            .overlay_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(scan) = cache.iter().find(|s| {
+            s.platform == platform.hardware()
+                && s.frame == frame
+                && now.duration_since(s.at) < OVERLAY_RESCAN
+        }) {
+            return scan.entries.clone();
+        }
+        let entries = crate::overlay::usable(root, platform, frame, frame);
+        cache.retain(|s| s.platform != platform.hardware());
+        cache.push(OverlayScan {
+            platform: platform.hardware(),
+            frame,
+            at: now,
+            entries: entries.clone(),
+        });
+        entries
+    }
+
+    fn overlay_pick(&mut self, platform: Platform) -> &mut Option<String> {
+        match platform {
+            Platform::Gba | Platform::Gbav => &mut self.state.overlay_gba,
+            Platform::Gb => &mut self.state.overlay_gb,
+            Platform::Gbc => &mut self.state.overlay_gbc,
+        }
+    }
+
+    pub fn resolved_overlay(&self, platform: Platform) -> Option<slot_store::OverlayEntry> {
+        let pick = match platform {
+            Platform::Gba | Platform::Gbav => &self.state.overlay_gba,
+            Platform::Gb => &self.state.overlay_gb,
+            Platform::Gbc => &self.state.overlay_gbc,
+        };
+        let name = pick.as_deref()?;
+        self.overlay_entries(platform)
+            .into_iter()
+            .find(|e| e.name == name)
+    }
+
+    pub fn overlay_label(&self, platform: Platform) -> String {
+        self.resolved_overlay(platform)
+            .map_or_else(|| "Off".to_string(), |e| e.name)
+    }
+
+    fn cycle_overlay(&mut self, platform: Platform, right: bool) {
+        let mut choices: Vec<Option<String>> = vec![None];
+        choices.extend(
+            self.overlay_entries(platform)
+                .into_iter()
+                .map(|e| Some(e.name)),
+        );
+        let now = self.resolved_overlay(platform).map(|e| e.name);
+        let at = choices.iter().position(|c| *c == now).unwrap_or(0);
+        let n = choices.len();
+        *self.overlay_pick(platform) = choices[if right {
+            (at + 1) % n
+        } else {
+            (at + n - 1) % n
+        }]
+        .clone();
+    }
+
+    pub fn set_quick_overlay_faces(
+        &mut self,
+        platform: Platform,
+        dim: (TexId, u32, u32),
+        lit: (TexId, u32, u32),
+    ) {
+        self.quick_overlay_faces[overlay_slot(platform)] = Some([dim, lit]);
+    }
+
     fn cycle_bezel(&mut self, platform: Platform, right: bool) {
         let choices = self.bezel_choices(platform);
         let key = self.resolved_bezel(platform).key();
@@ -2970,6 +3101,25 @@ impl App {
         self.root().map(crate::wallpaper::list).unwrap_or_default()
     }
 
+    fn give_wallpapers(&mut self, root: &Path) {
+        if self.state.wallpapers_given {
+            return;
+        }
+        if let Err(e) = crate::wallpaper::give(root) {
+            eprintln!("slot: wallpapers: {e}");
+            return;
+        }
+        self.state.wallpaper = match &self.state.wallpaper {
+            WallpaperPick::Default => WallpaperPick::File(crate::wallpaper::SLOT_FILE.into()),
+            WallpaperPick::Blur => WallpaperPick::File(crate::wallpaper::SLOT_BLUR_FILE.into()),
+            other => other.clone(),
+        };
+        self.state.wallpapers_given = true;
+        if let Err(e) = write_slot_state(root, &self.state) {
+            eprintln!("slot: slot.state: {e}");
+        }
+    }
+
     pub fn wallpaper(&self) -> WallpaperPick {
         self.state.wallpaper.clone()
     }
@@ -2977,7 +3127,7 @@ impl App {
     pub fn resolved_wallpaper(&self) -> WallpaperPick {
         match &self.state.wallpaper {
             WallpaperPick::File(name) if !self.wallpaper_files().iter().any(|n| n == name) => {
-                WallpaperPick::Default
+                WallpaperPick::None
             }
             other => other.clone(),
         }
@@ -3073,12 +3223,10 @@ impl App {
             WallpaperPick::None,
             WallpaperPick::Random,
             WallpaperPick::Shelf,
-            WallpaperPick::Default,
-            WallpaperPick::Blur,
         ];
         choices.extend(self.wallpaper_files().into_iter().map(WallpaperPick::File));
         let key = self.resolved_wallpaper().key();
-        let at = choices.iter().position(|c| c.key() == key).unwrap_or(3);
+        let at = choices.iter().position(|c| c.key() == key).unwrap_or(0);
         let n = choices.len();
         let next = if right {
             (at + 1) % n
@@ -3091,14 +3239,20 @@ impl App {
     fn grounds(&self) -> [Option<(TexId, u32)>; 3] {
         let ground = self.ground.map(|t| (t, slot_ui::BACKGROUND_W));
         let blur = self.blur.map(|t| (t, slot_ui::BACKGROUND_W)).or(ground);
-        let own = self
-            .wallpaper
-            .map(|t| (t, self.wallpaper_size().0))
-            .or(ground);
+        let own = self.wallpaper.map(|t| (t, self.wallpaper_size().0));
         [ground, blur, own]
     }
 
-    fn menu_ground(&self) -> Option<(TexId, u32)> {
+    fn menu_ground(&self) -> Option<slot_ui::MenuGround> {
+        let tint = match self.own_wallpaper_shown() {
+            true => tint_alpha(self.state.wallpaper_tint),
+            false => 0.0,
+        };
+        self.menu_backdrop()
+            .map(|(tex, w)| slot_ui::MenuGround { tex, w, tint })
+    }
+
+    fn menu_backdrop(&self) -> Option<(TexId, u32)> {
         let [_, blur, own] = self.grounds();
         if self.collection_wallpaper.is_some() {
             return own;
@@ -3106,8 +3260,8 @@ impl App {
         match &self.state.wallpaper {
             WallpaperPick::None => None,
             WallpaperPick::Default | WallpaperPick::Blur => blur,
-            WallpaperPick::Random if !self.random_drawn() => blur,
-            WallpaperPick::Shelf if self.shelf_wallpaper.is_none() => blur,
+            WallpaperPick::Random if !self.random_drawn() => None,
+            WallpaperPick::Shelf if self.shelf_wallpaper.is_none() => None,
             WallpaperPick::File(_) | WallpaperPick::Random | WallpaperPick::Shelf => own,
         }
     }
@@ -3118,8 +3272,8 @@ impl App {
             _ if self.collection_wallpaper.is_some() => own,
             WallpaperPick::None => None,
             WallpaperPick::Default => ground,
-            WallpaperPick::Random if !self.random_drawn() => ground,
-            WallpaperPick::Shelf if self.shelf_wallpaper.is_none() => ground,
+            WallpaperPick::Random if !self.random_drawn() => None,
+            WallpaperPick::Shelf if self.shelf_wallpaper.is_none() => None,
             WallpaperPick::Blur => blur,
             WallpaperPick::File(_) | WallpaperPick::Random | WallpaperPick::Shelf => own,
         };
@@ -3162,6 +3316,18 @@ impl App {
         }
         if !self.framed_panel() {
             hidden.push(QuickRow::GbaBezel);
+        }
+        if self.overlay_entries(self.playing_platform()).is_empty() {
+            hidden.push(QuickRow::Overlay);
+        }
+        for (row, platform) in [
+            (QuickRow::GbaOverlay, Platform::Gba),
+            (QuickRow::GbOverlay, Platform::Gb),
+            (QuickRow::GbcOverlay, Platform::Gbc),
+        ] {
+            if self.overlay_entries(platform).is_empty() {
+                hidden.push(row);
+            }
         }
         for (row, platform) in [
             (QuickRow::GbaScale, Platform::Gba),
@@ -3343,7 +3509,17 @@ impl App {
         if named.is_some_and(|t| t < SLOT_NAME_IN_MS + SLOT_NAME_HOLD_MS) {
             return 0.0;
         }
-        1.0 - self.slot_name_alpha() / SLOT_NAME_ALPHA
+        (1.0 - self.slot_name_alpha() / SLOT_NAME_ALPHA) * (1.0 - self.edit_dim())
+    }
+
+    fn edit_dim(&self) -> f32 {
+        use crate::editing::{ease_in_out, progress, Edit, ENTER_MOVE_MS};
+        match &self.edit {
+            Some(Edit::Choosing { since, .. }) | Some(Edit::Removing { since, .. }) => {
+                ease_in_out(progress(self.now(), *since, ENTER_MOVE_MS))
+            }
+            _ => 0.0,
+        }
     }
 
     pub fn shelf_platform_name(&self) -> Option<&str> {
@@ -3353,6 +3529,14 @@ impl App {
 
     pub fn set_battery_percent_face(&mut self, face: TexId, w: u32) {
         self.battery_percent = slot_ui::Printed::new(face, w);
+    }
+
+    fn gauge(&self) -> slot_ui::Gauge {
+        slot_ui::Gauge {
+            battery: self.battery,
+            percent: self.battery_percent,
+            display: self.state.battery_display,
+        }
     }
 
     pub fn set_shelf_clock_face(&mut self, face: TexId, w: u32) {
@@ -4176,7 +4360,9 @@ impl App {
 
     pub fn status_ink(&self) -> [u8; 3] {
         match self.phase {
-            Phase::Playing { .. } | Phase::Polaroids { .. } => footer_ink(false),
+            Phase::Playing { .. } | Phase::Polaroids { .. } | Phase::QuickMenu { .. } => {
+                footer_ink(false)
+            }
             _ => footer_ink(self.light()),
         }
     }
@@ -4385,11 +4571,12 @@ impl App {
         self.refuse_seated();
     }
 
+    pub fn selected_cart(&self) -> Option<&Cart> {
+        self.shelf().carts.get(self.shelf().index)
+    }
+
     pub fn selected_stem(&self) -> Option<&str> {
-        self.shelf()
-            .carts
-            .get(self.shelf().index)
-            .map(|c| c.stem.as_str())
+        self.selected_cart().map(|c| c.stem.as_str())
     }
 
     pub fn battery(&self) -> Option<Battery> {
@@ -4590,11 +4777,11 @@ impl App {
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
-                        self.insert(!self.state.auto_load);
+                        self.insert(!self.state.resume_insert);
                     }
                 }
                 Action::Insert if !self.unwrap_seated() => {
-                    self.insert(!self.state.auto_load);
+                    self.insert(!self.state.resume_insert);
                 }
                 _ => {}
             },
@@ -4675,6 +4862,14 @@ impl App {
                 _ => {}
             }
         }
+        match (row, action) {
+            (QuickRow::WallpaperTint, Action::GbaDown(btn @ (Btn::Left | Btn::Right))) => {
+                self.change_setting(row, btn == Btn::Right);
+                return self.peek_tint();
+            }
+            (_, Action::GbaDown(_)) if self.tint_peek.take().is_some() => self.hud.hush(),
+            _ => {}
+        }
         let row = match action {
             Action::GbaDown(Btn::Up) => row.up(&self.hidden_rows()),
             Action::GbaDown(Btn::Down) => row.down(&self.hidden_rows()),
@@ -4691,6 +4886,61 @@ impl App {
             _ => return,
         };
         self.phase = Phase::QuickMenu { row };
+    }
+
+    fn peek_tint(&mut self) {
+        let now = self.now();
+        let into = (self.tint_peek_alpha(now) * PEEK_IN_MS as f32) as Millis;
+        self.tint_peek = Some(now.saturating_sub(into));
+        let said = match self.state.wallpaper_tint {
+            WallpaperTint::Off => Toast::TintOff,
+            WallpaperTint::Low => Toast::TintLow,
+            WallpaperTint::Medium => Toast::TintMedium,
+            WallpaperTint::High => Toast::TintHigh,
+        };
+        self.hud.toast(said, now);
+    }
+
+    pub fn tint_peek_alpha(&self, now: Millis) -> f32 {
+        let Some(at) = self.tint_peek else {
+            return 0.0;
+        };
+        let t = now.saturating_sub(at);
+        if t < PEEK_IN_MS {
+            t as f32 / PEEK_IN_MS as f32
+        } else if t < PEEK_IN_MS + PEEK_HOLD_MS {
+            1.0
+        } else {
+            let out = t - PEEK_IN_MS - PEEK_HOLD_MS;
+            (1.0 - out as f32 / PEEK_OUT_MS as f32).max(0.0)
+        }
+    }
+
+    fn draw_tint_peek(&self, out: &mut Vec<Draw>) {
+        let alpha = self.tint_peek_alpha(self.now());
+        let Some((tex, tex_w)) = self.menu_backdrop().filter(|_| alpha > 0.0) else {
+            return;
+        };
+        let canvas = self.canvas();
+        out.push(Draw::Part {
+            x: 0.0,
+            y: 0.0,
+            w: canvas.w,
+            h: canvas.h,
+            tex,
+            alpha,
+            uv: canvas.cover(tex_w as f32),
+        });
+        let tint = tint_alpha(self.state.wallpaper_tint);
+        if tint > 0.0 && self.own_wallpaper_shown() {
+            out.push(Draw::Rect {
+                x: 0.0,
+                y: 0.0,
+                w: canvas.w,
+                h: canvas.h,
+                colour: [0.0, 0.0, 0.0, tint * alpha],
+            });
+        }
     }
 
     fn in_game_menu_input(&mut self, row: QuickRow, action: Action) {
@@ -4826,6 +5076,7 @@ impl App {
             | QuickRow::ScreenGb
             | QuickRow::Shortcuts
             | QuickRow::General
+            | QuickRow::System
             | QuickRow::Network
             | QuickRow::Romm
             | QuickRow::Wifi
@@ -4846,8 +5097,8 @@ impl App {
             | QuickRow::PlayBlueLight
             | QuickRow::PlaySaturation
             | QuickRow::PlayContrast
-            | QuickRow::AutoLoad
-            | QuickRow::EjectSave
+            | QuickRow::ResumeInsert
+            | QuickRow::ResumePowerOn
             | QuickRow::Turbo
             | QuickRow::Rewind
             | QuickRow::FastForward
@@ -4884,6 +5135,10 @@ impl App {
             | QuickRow::GbBezel
             | QuickRow::GbcBezel
             | QuickRow::GbaBezel
+            | QuickRow::GbaOverlay
+            | QuickRow::GbOverlay
+            | QuickRow::GbcOverlay
+            | QuickRow::Overlay
             | QuickRow::GbaScale
             | QuickRow::GbScale
             | QuickRow::GbcScale
@@ -4931,6 +5186,7 @@ impl App {
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
             | QuickRow::ScGuide
+            | QuickRow::BatteryDisplay
             | QuickRow::LidOff => {}
         }
     }
@@ -5019,6 +5275,21 @@ impl App {
             self.persist();
             return;
         }
+        if row == QuickRow::Overlay {
+            self.cycle_overlay(self.playing_platform(), right);
+            self.persist();
+            return;
+        }
+        if let QuickRow::GbaOverlay | QuickRow::GbOverlay | QuickRow::GbcOverlay = row {
+            let platform = match row {
+                QuickRow::GbaOverlay => Platform::Gba,
+                QuickRow::GbOverlay => Platform::Gb,
+                _ => Platform::Gbc,
+            };
+            self.cycle_overlay(platform, right);
+            self.persist();
+            return;
+        }
         if let QuickRow::GbaBezel | QuickRow::GbBezel | QuickRow::GbcBezel = row {
             let platform = match row {
                 QuickRow::GbaBezel => Platform::Gba,
@@ -5093,8 +5364,8 @@ impl App {
             }
             QuickRow::Rumble => s.rumble = !s.rumble,
             QuickRow::LeftStick => s.left_stick_dpad = !s.left_stick_dpad,
-            QuickRow::AutoLoad => s.auto_load = !s.auto_load,
-            QuickRow::EjectSave => s.eject_save = !s.eject_save,
+            QuickRow::ResumeInsert => s.resume_insert = !s.resume_insert,
+            QuickRow::ResumePowerOn => s.resume_power_on = !s.resume_power_on,
             QuickRow::Turbo => s.turbo = !s.turbo,
             QuickRow::Rewind => s.rewind = !s.rewind,
             QuickRow::GbaBlending => {
@@ -5110,6 +5381,7 @@ impl App {
                 self.blending_pending = Some(self.blending_in_play());
             }
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
+            QuickRow::BatteryDisplay => s.battery_display = s.battery_display.step(right),
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
             | QuickRow::Brightness
@@ -5149,6 +5421,10 @@ impl App {
             | QuickRow::GbBezel
             | QuickRow::GbcBezel
             | QuickRow::GbaBezel
+            | QuickRow::GbaOverlay
+            | QuickRow::GbOverlay
+            | QuickRow::GbcOverlay
+            | QuickRow::Overlay
             | QuickRow::GbaScale
             | QuickRow::GbScale
             | QuickRow::GbcScale
@@ -5156,6 +5432,7 @@ impl App {
             | QuickRow::Scale
             | QuickRow::Bezel
             | QuickRow::General
+            | QuickRow::System
             | QuickRow::ShelfPrev
             | QuickRow::ShelfNext
             | QuickRow::ShelfFavorite
@@ -6272,29 +6549,43 @@ impl App {
                 return;
             }
             Phase::QuickMenu { .. } if self.keyboard.is_some() => self.draw_networks(out),
-            Phase::QuickMenu { row } => QuickMenu {
-                row: *row,
-                hidden: &self.hidden_rows(),
-                bound: Some(&self.bound_faces()),
-                description: self.description(*row),
-                values: QuickRow::ALL.map(|r| self.quick_value(r)),
-                external_values: self.quick_external_values(),
-                clock: self.quick_clock_faces,
-                wallpaper: self.quick_wallpaper_faces,
-                networks: self.quick_network_faces,
-                romm: self.quick_romm_faces,
-                faces: self.quick_menu_faces.as_ref(),
-                ground: self.menu_ground(),
-                palette: self.quick_palette_faces,
-                gba_bezel: self.quick_bezel_faces[bezel_slot(Platform::Gba)],
-                gb_bezel: self.quick_bezel_faces[bezel_slot(Platform::Gb)],
-                gbc_bezel: self.quick_bezel_faces[bezel_slot(Platform::Gbc)],
-                bezel: None,
-                over_game: false,
-                footer_top: self.canvas().h,
-                canvas: self.canvas(),
+            Phase::QuickMenu { row } => {
+                QuickMenu {
+                    row: *row,
+                    hidden: &self.hidden_rows(),
+                    bound: Some(&self.bound_faces()),
+                    description: self.description(*row),
+                    values: QuickRow::ALL.map(|r| self.quick_value(r)),
+                    external_values: self.quick_external_values(),
+                    clock: self.quick_clock_faces,
+                    wallpaper: self.quick_wallpaper_faces,
+                    networks: self.quick_network_faces,
+                    romm: self.quick_romm_faces,
+                    faces: self.quick_menu_faces.as_ref(),
+                    ground: self.menu_ground(),
+                    palette: self.quick_palette_faces,
+                    gba_bezel: self.quick_bezel_faces[bezel_slot(Platform::Gba)],
+                    gb_bezel: self.quick_bezel_faces[bezel_slot(Platform::Gb)],
+                    gbc_bezel: self.quick_bezel_faces[bezel_slot(Platform::Gbc)],
+                    bezel: None,
+                    gba_overlay: self.quick_overlay_faces[overlay_slot(Platform::Gba)],
+                    gb_overlay: self.quick_overlay_faces[overlay_slot(Platform::Gb)],
+                    gbc_overlay: self.quick_overlay_faces[overlay_slot(Platform::Gbc)],
+                    overlay: None,
+                    over_game: false,
+                    footer_top: self.canvas().h,
+                    canvas: self.canvas(),
+                }
+                .draw(out);
+                slot_ui::draw_corners(
+                    self.canvas(),
+                    self.gauge(),
+                    self.hud_bolt,
+                    self.shelf_clock,
+                    out,
+                );
+                self.draw_tint_peek(out);
             }
-            .draw(out),
             Phase::Shelf if self.keyboard.is_some() => self.draw_networks(out),
             Phase::Shelf | Phase::Unwrap { .. } => {
                 self.draw_background(out);
@@ -6353,20 +6644,14 @@ impl App {
                 } else {
                     draw_footer(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.bolt,
                         self.shelf_clock,
                         footer_ink(self.light()),
                         out,
                     );
                     if self.wifi_up() {
-                        slot_ui::draw_wifi_icon(
-                            self.canvas(),
-                            self.battery_percent,
-                            self.wifi_face(),
-                            out,
-                        );
+                        slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
                     }
                 }
                 if let Some(picker) = self.core_picker_shown() {
@@ -6426,8 +6711,7 @@ impl App {
                 if let Some((g, _)) = &self.guide {
                     g.draw(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.hud_bolt,
                         self.shelf_clock,
                         out,
@@ -6438,8 +6722,7 @@ impl App {
                 if let Some(v) = &self.shot_viewer {
                     v.draw(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.hud_bolt,
                         self.shelf_clock,
                         out,
@@ -6452,8 +6735,7 @@ impl App {
                     p.draw_photo(self.canvas(), out);
                     p.draw_chrome(
                         self.canvas(),
-                        self.battery,
-                        self.battery_percent,
+                        self.gauge(),
                         self.hud_bolt,
                         self.shelf_clock,
                         out,
@@ -6497,6 +6779,10 @@ impl App {
                 gb_bezel: None,
                 gbc_bezel: None,
                 bezel: self.quick_bezel_faces[bezel_slot(self.playing_platform())],
+                gba_overlay: None,
+                gb_overlay: None,
+                gbc_overlay: None,
+                overlay: self.quick_overlay_faces[overlay_slot(self.playing_platform())],
                 over_game: true,
                 footer_top: self.canvas().h - MOUTH_H + self.menu_footer_offset(),
                 canvas: self.canvas(),
@@ -6505,8 +6791,7 @@ impl App {
             if row.page() != QuickRow::PLAY_SCREEN {
                 slot_ui::draw_corners(
                     self.canvas(),
-                    self.battery,
-                    self.battery_percent,
+                    self.gauge(),
                     self.hud_bolt,
                     self.shelf_clock,
                     out,
@@ -6600,15 +6885,14 @@ impl App {
         }
         draw_footer(
             self.canvas(),
-            self.battery,
-            self.battery_percent,
+            self.gauge(),
             self.bolt,
             self.shelf_clock,
             footer_ink(self.light()),
             out,
         );
         if self.wifi_up() {
-            slot_ui::draw_wifi_icon(self.canvas(), self.battery_percent, self.wifi_face(), out);
+            slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
         }
         shift_down(&mut out[start..], self.menu_footer_offset());
     }
@@ -8030,7 +8314,7 @@ impl App {
     pub fn set_core_board_faces(&mut self, board: TexId, lid: TexId) {
         self.core_board_face = Some(board);
         self.core_lid_face = Some(lid);
-        self.core_faces_stem = self.selected_stem().map(str::to_string);
+        self.core_faces_for = self.selected_cart().map(|c| (c.platform, c.stem.clone()));
     }
 
     pub fn set_core_part_faces(
@@ -8508,7 +8792,6 @@ impl App {
                 (None, None)
             }
         };
-        let state = state.filter(|_| self.state.eject_save);
         self.state_writer.flush();
         match persist::eject(
             root,
@@ -8660,9 +8943,11 @@ impl App {
     }
 
     fn core_faces_ready(&self) -> bool {
-        self.core_faces_stem
-            .as_deref()
-            .is_some_and(|stem| self.selected_stem() == Some(stem))
+        let (Some((platform, stem)), Some(cart)) = (&self.core_faces_for, self.selected_cart())
+        else {
+            return false;
+        };
+        cart.platform == *platform && cart.stem == *stem
     }
 
     fn core_picker_input(&mut self, action: Action) {
@@ -9248,8 +9533,6 @@ impl App {
             return;
         };
         let canvas = self.canvas();
-        self.draw_studio_ground(0.0, out);
-        let shown = view(studio, canvas.w);
         let since = self.studio_closing.unwrap_or(self.studio_opened);
         let t = (self.now().saturating_sub(since) as f32 / STUDIO_SLIDE_MS).min(1.0);
         if self.studio_closing.is_some() || t < 1.0 {
@@ -9265,6 +9548,8 @@ impl App {
             self.draw_studio_cart(out);
             return draw_empty_slot(canvas, self.slot_faces, out);
         }
+        self.draw_studio_ground(0.0, out);
+        let shown = view(studio, canvas.w);
         for item in &shown.items {
             match item {
                 Item::Cart => self.draw_studio_cart(out),
@@ -11748,6 +12033,10 @@ impl App {
                 "slot is up to date".into(),
                 format!("{running} is the latest version."),
             ),
+            UpdateState::CheckFailed => (
+                "Could not fetch update info".into(),
+                "Try again later.".into(),
+            ),
             UpdateState::Notice(NetNotice::Password) => ("Invalid Password".into(), String::new()),
             UpdateState::Notice(NetNotice::RommPort) => ("Invalid Port".into(), String::new()),
             UpdateState::Notice(NetNotice::NoNetwork) => (
@@ -11767,7 +12056,7 @@ impl App {
             UpdateState::Failed(f) => {
                 let (title, detail) = match f {
                     UpdateFail::NoWifi => {
-                        ("Could not join Wi-Fi", "Check Wi-Fi in the General menu.")
+                        ("Could not join Wi-Fi", "Check Wi-Fi in the System menu.")
                     }
                     UpdateFail::Offline => (
                         "Could not connect",
@@ -11890,7 +12179,10 @@ impl App {
                     self.set_update(Some(UpdateState::UpToDate))
                 }
                 (Some(UpdateState::Checking), UpdateEvent::Failed(f)) => {
-                    self.set_update(Some(UpdateState::Failed(f)))
+                    self.set_update(Some(match f {
+                        UpdateFail::Clock | UpdateFail::NoWifi => UpdateState::Failed(f),
+                        _ => UpdateState::CheckFailed,
+                    }))
                 }
                 _ => {}
             }
@@ -12236,9 +12528,12 @@ impl App {
                 self.draw_side_legend(cancel, false, self.link_legend_y(), out);
                 self.draw_side_legend(install, true, self.link_legend_y(), out);
             }
-            Some(UpdateState::UpToDate | UpdateState::Failed(_) | UpdateState::Notice(_)) => {
-                self.draw_side_legend(back, false, self.link_legend_y(), out)
-            }
+            Some(
+                UpdateState::UpToDate
+                | UpdateState::Failed(_)
+                | UpdateState::CheckFailed
+                | UpdateState::Notice(_),
+            ) => self.draw_side_legend(back, false, self.link_legend_y(), out),
             _ => {}
         }
     }
@@ -12523,7 +12818,7 @@ impl App {
         ) else {
             return;
         };
-        if let Err(e) = slot_store::write_selected_core(&root, &cart.stem, core) {
+        if let Err(e) = slot_store::write_selected_core(&root, cart.platform, &cart.stem, core) {
             eprintln!("slot: core: could not write selected_core.txt: {e}");
         }
     }
@@ -13416,6 +13711,15 @@ fn clock_screen(utc: i64, state: &SlotState, networked: bool, from_menu: bool) -
     }
 }
 
+extern "C" {
+    fn tzset();
+}
+
+fn tell_libc_the_zone(zone: slot_store::Zone) {
+    std::env::set_var("TZ", zone.posix());
+    unsafe { tzset() };
+}
+
 fn system_secs() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -13445,6 +13749,23 @@ fn free_stamp(taken: &[String], now: i64) -> String {
         stamp = format_stamp(secs);
     }
     stamp
+}
+
+const OVERLAY_RESCAN: std::time::Duration = std::time::Duration::from_secs(1);
+
+struct OverlayScan {
+    platform: Platform,
+    frame: (u32, u32),
+    at: std::time::Instant,
+    entries: Vec<slot_store::OverlayEntry>,
+}
+
+pub fn overlay_slot(platform: Platform) -> usize {
+    match platform {
+        Platform::Gba | Platform::Gbav => 0,
+        Platform::Gb => 1,
+        Platform::Gbc => 2,
+    }
 }
 
 fn bezel_slot(platform: Platform) -> usize {

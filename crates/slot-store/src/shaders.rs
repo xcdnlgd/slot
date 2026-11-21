@@ -99,7 +99,7 @@ pub fn valid_shader_stem(name: &str) -> bool {
         && !name.eq_ignore_ascii_case("external")
 }
 
-const BUILTIN_SHADERS: [(&str, &str); 8] = [
+const BUILTIN_SHADERS: [(&str, &str); 10] = [
     (
         "Grid.glslp",
         include_str!("../../../card/Shaders/Common/Grid.glslp"),
@@ -115,6 +115,14 @@ const BUILTIN_SHADERS: [(&str, &str); 8] = [
     (
         "shaders/LCD3x.glsl",
         include_str!("../../../card/Shaders/Common/shaders/LCD3x.glsl"),
+    ),
+    (
+        "LCD.glslp",
+        include_str!("../../../card/Shaders/Common/LCD.glslp"),
+    ),
+    (
+        "shaders/LCD.glsl",
+        include_str!("../../../card/Shaders/Common/shaders/LCD.glsl"),
     ),
     (
         "Dot.glslp",

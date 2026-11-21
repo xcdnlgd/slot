@@ -7,12 +7,12 @@ use common::{
 use slot::app::{App, Phase};
 use slot_input::{Action, Btn};
 use slot_store::{
-    read_slot_state, write_slot_state, Appearance, BezelPick, Blending, GbColors, GbPalette,
-    Platform, Scale, SlotState, WallpaperPick, Zone,
+    read_slot_state, write_slot_state, Appearance, BatteryDisplay, BezelPick, Blending, GbColors,
+    GbPalette, Platform, Scale, SlotState, WallpaperPick, Zone,
 };
 use slot_ui::{
-    Draw, Icon, QuickMenuFaces, QuickRow, QuickValue, TexId, HINT_EDGE, MENU_PAD, MOUTH_H, PANEL_H,
-    PANEL_W,
+    Draw, Icon, QuickMenuFaces, QuickRow, QuickValue, TexId, Toast, HINT_EDGE, MENU_PAD, MOUTH_H,
+    PANEL_H, PANEL_W,
 };
 use tempfile::TempDir;
 
@@ -115,46 +115,45 @@ fn the_quick_menu_is_only_on_the_carousel() {
 }
 
 #[test]
-fn wallpaper_cycles_none_random_shelf_default_blur_then_the_folder_and_saves() {
+fn wallpaper_cycles_none_random_per_shelf_then_the_folder_and_saves() {
     let (d, mut a, _) = on_carousel();
     let dir = d.path().join("Wallpapers");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("b.png"), b"png").unwrap();
-    std::fs::write(dir.join("Crt.png"), b"png").unwrap();
-    std::fs::write(dir.join("a.png"), b"png").unwrap();
+    for name in ["b.png", "Crt.png", "a.png", "Default.png"] {
+        std::fs::write(dir.join(name), b"png").unwrap();
+    }
     open_at(&mut a, QuickRow::Wallpaper);
     assert_eq!(a.quick_menu(), Some(QuickRow::Wallpaper));
     assert_eq!(
         a.resolved_wallpaper(),
-        WallpaperPick::Default,
-        "a new card did not start on Default"
+        WallpaperPick::File("Slot.png".into()),
+        "a new card did not start on Slot.png"
     );
-    press(&mut a, Btn::Right);
-    assert_eq!(a.resolved_wallpaper(), WallpaperPick::Blur);
-    assert_eq!(a.resolved_wallpaper().label(), "DEFAULT BLUR");
-    for name in ["a.png", "b.png", "Crt.png"] {
-        press(&mut a, Btn::Right);
-        assert_eq!(a.resolved_wallpaper(), WallpaperPick::File(name.into()));
-    }
     press(&mut a, Btn::Right);
     assert_eq!(a.resolved_wallpaper(), WallpaperPick::None);
     assert_eq!(read_slot_state(d.path()).wallpaper, WallpaperPick::None);
     press(&mut a, Btn::Right);
     assert_eq!(a.resolved_wallpaper(), WallpaperPick::Random);
     assert_eq!(a.resolved_wallpaper().label(), "Random");
-    assert_eq!(read_slot_state(d.path()).wallpaper, WallpaperPick::Random);
     press(&mut a, Btn::Right);
     assert_eq!(a.resolved_wallpaper(), WallpaperPick::Shelf);
-    assert_eq!(a.resolved_wallpaper().label(), "Shelf");
+    assert_eq!(a.resolved_wallpaper().label(), "Per Shelf");
     assert_eq!(read_slot_state(d.path()).wallpaper, WallpaperPick::Shelf);
-    press(&mut a, Btn::Right);
-    assert_eq!(a.resolved_wallpaper(), WallpaperPick::Default);
+    for name in [
+        "a.png",
+        "b.png",
+        "Crt.png",
+        "Default.png",
+        "Slot Blur.png",
+        "Slot.png",
+    ] {
+        press(&mut a, Btn::Right);
+        assert_eq!(a.resolved_wallpaper(), WallpaperPick::File(name.into()));
+    }
     press(&mut a, Btn::Left);
-    assert_eq!(a.resolved_wallpaper(), WallpaperPick::Shelf);
-    press(&mut a, Btn::Left);
-    assert_eq!(a.resolved_wallpaper(), WallpaperPick::Random);
-    press(&mut a, Btn::Left);
-    assert_eq!(a.resolved_wallpaper(), WallpaperPick::None);
+    assert_eq!(
+        a.resolved_wallpaper(),
+        WallpaperPick::File("Slot Blur.png".into())
+    );
     press(&mut a, Btn::A);
     assert_eq!(
         a.quick_menu(),
@@ -166,6 +165,7 @@ fn wallpaper_cycles_none_random_shelf_default_blur_then_the_folder_and_saves() {
 fn random_card(names: &[&str]) -> TempDir {
     let (d, _, _) = on_carousel_with(SlotState {
         wallpaper: WallpaperPick::Random,
+        wallpapers_given: true,
         ..SlotState::default()
     });
     let dir = d.path().join("Wallpapers");
@@ -229,22 +229,35 @@ fn theme_switches_between_dark_and_light_and_saves() {
 }
 
 #[test]
+fn the_shelf_menu_keeps_the_corner_text_light_in_light_mode() {
+    let (_d, mut a, _) = on_carousel_with(SlotState {
+        appearance: Appearance::Light,
+        ..SlotState::default()
+    });
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(true));
+    a.apply(Action::QuickMenu);
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(false));
+    press(&mut a, Btn::B);
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(true));
+}
+
+#[test]
 fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
     let (_d, mut a, _) = on_carousel();
     a.apply(Action::QuickMenu);
     press(&mut a, Btn::Up);
     assert_eq!(
         a.quick_menu(),
-        Some(QuickRow::About),
+        Some(QuickRow::System),
         "up from the top did not wrap to the bottom"
     );
     for want in [
         QuickRow::General,
-        QuickRow::Screen,
         QuickRow::Game,
         QuickRow::Controls,
+        QuickRow::Screen,
         QuickRow::Network,
-        QuickRow::About,
+        QuickRow::System,
         QuickRow::General,
     ] {
         press(&mut a, Btn::Down);
@@ -349,31 +362,45 @@ fn each_systems_colour_correction_flips_on_either_arrow_and_saves_alone() {
 }
 
 #[test]
-fn the_game_page_flips_auto_load_eject_save_turbo_and_rewind_and_saves_each() {
+fn the_game_page_flips_both_resume_rows_turbo_and_rewind_and_saves_each() {
     let (d, mut a, _) = on_carousel();
-    open_at(&mut a, QuickRow::Rewind);
     let card = |d: &TempDir| {
         let s = read_slot_state(d.path());
-        (s.auto_load, s.eject_save, s.turbo, s.rewind)
+        (s.resume_insert, s.resume_power_on, s.turbo, s.rewind)
     };
     assert_eq!(card(&d), (true, true, true, true));
+
+    open_at(&mut a, QuickRow::Rewind);
     press(&mut a, Btn::Right);
     assert_eq!(card(&d), (true, true, true, false));
     assert!(!a.may_rewind(), "rewind still offered with it off");
-    press(&mut a, Btn::Down);
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
+    }
+
+    open_at(&mut a, QuickRow::Turbo);
     press(&mut a, Btn::Left);
     assert_eq!(card(&d), (true, true, false, false));
     assert!(!a.turbo());
-    press(&mut a, Btn::Down);
-    press(&mut a, Btn::Down);
-    assert_eq!(a.quick_menu(), Some(QuickRow::AutoLoad));
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
+    }
+
+    open_at(&mut a, QuickRow::ResumeInsert);
     press(&mut a, Btn::Right);
     assert_eq!(card(&d), (false, true, false, false));
-    press(&mut a, Btn::Down);
+    assert_eq!(a.quick_value(QuickRow::ResumeInsert), Some(QuickValue::Off));
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
+    }
+
+    open_at(&mut a, QuickRow::ResumePowerOn);
     press(&mut a, Btn::Right);
     assert_eq!(card(&d), (false, false, false, false));
-    press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::Game));
+    assert_eq!(
+        a.quick_value(QuickRow::ResumePowerOn),
+        Some(QuickValue::Off)
+    );
 }
 
 #[test]
@@ -470,11 +497,13 @@ fn each_platform_keeps_its_own_shader_wraps_and_starts_on_grid_and_simpletex() {
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Named));
     assert_eq!(a.quick_value(QuickRow::GbShader), Some(QuickValue::Named));
     for (btn, want, shown) in [
+        (Btn::Right, Some("LCD"), QuickValue::Named),
         (Btn::Right, Some("LCD3x"), QuickValue::Named),
         (Btn::Right, Some("Simpletex"), QuickValue::Named),
         (Btn::Right, None, QuickValue::Off),
         (Btn::Left, Some("Simpletex"), QuickValue::Named),
         (Btn::Left, Some("LCD3x"), QuickValue::Named),
+        (Btn::Left, Some("LCD"), QuickValue::Named),
         (Btn::Left, Some("Grid"), QuickValue::Named),
         (Btn::Left, Some("Dot"), QuickValue::Named),
         (Btn::Left, None, QuickValue::Off),
@@ -592,22 +621,27 @@ fn select_start_on_about_still_restarts() {
 }
 
 #[test]
-fn network_sits_between_controls_and_about() {
+fn system_sits_after_the_network_tools() {
     let at = |row| QuickRow::MAIN.iter().position(|r| *r == row);
-    assert_eq!(at(QuickRow::Network), at(QuickRow::Controls).map(|i| i + 1));
-    assert_eq!(at(QuickRow::About), at(QuickRow::Network).map(|i| i + 1));
+    assert_eq!(at(QuickRow::Network), at(QuickRow::Screen).map(|i| i + 1));
+    assert_eq!(at(QuickRow::System), at(QuickRow::Network).map(|i| i + 1));
     assert_eq!(QuickRow::Network.label(), "Tools");
     assert_eq!(
         QuickRow::NETWORK,
-        [
-            QuickRow::Server,
-            QuickRow::Romm,
-            QuickRow::FetchArt,
-            QuickRow::CheckUpdates
-        ]
+        [QuickRow::Server, QuickRow::Romm, QuickRow::FetchArt]
     );
     assert_eq!(QuickRow::WIFI, [QuickRow::WifiPower, QuickRow::Networks]);
-    assert_eq!(QuickRow::GENERAL.last(), Some(&QuickRow::DateTime));
+    assert_eq!(
+        QuickRow::SYSTEM,
+        [
+            QuickRow::Wifi,
+            QuickRow::DateTime,
+            QuickRow::LidOff,
+            QuickRow::BatteryDisplay,
+            QuickRow::CheckUpdates,
+            QuickRow::About
+        ]
+    );
     let (_d, mut a, _) = on_carousel();
     common::connect(&mut a);
     open_at(&mut a, QuickRow::Network);
@@ -621,16 +655,11 @@ fn network_sits_between_controls_and_about() {
 fn tools_holds_the_network_tools() {
     assert_eq!(
         QuickRow::NETWORK,
-        [
-            QuickRow::Server,
-            QuickRow::Romm,
-            QuickRow::FetchArt,
-            QuickRow::CheckUpdates
-        ]
+        [QuickRow::Server, QuickRow::Romm, QuickRow::FetchArt]
     );
     assert_eq!(
         QuickRow::NETWORK.map(QuickRow::label),
-        ["Gamebit", "RomM", "Fetch Missing Art", "Check for Updates"]
+        ["Gamebit", "RomM", "Fetch Missing Art"]
     );
     assert_eq!(QuickRow::WIFI.map(QuickRow::label), ["Wi-Fi", "Network"]);
     assert_eq!(QuickRow::Wifi.label(), "Wi-Fi");
@@ -991,7 +1020,6 @@ fn the_carousel_menu_keeps_the_empty_footer_where_the_shelf_left_it() {
     );
     assert!(!drawn(&open, 403), "Resume is on the carousel menu");
     press(&mut a, Btn::Down);
-    press(&mut a, Btn::Down);
     press(&mut a, Btn::A);
     assert_eq!(a.quick_menu(), Some(QuickRow::FastForward));
     for _ in 0..30 {
@@ -1061,13 +1089,14 @@ fn only_the_selected_rows_value_is_lit() {
         "rumble's ON is not grey"
     );
     press(&mut a, Btn::B);
-    for _ in QuickRow::General.position(&[])..QuickRow::Game.position(&[]) {
-        press(&mut a, Btn::Up);
+    while a.quick_menu().is_some() {
+        press(&mut a, Btn::B);
     }
-    press(&mut a, Btn::A);
-    for _ in 0..QuickRow::Wifi.position(&a.hidden_rows()) {
+    a.apply(Action::QuickMenu);
+    while a.quick_menu() != Some(QuickRow::System) {
         press(&mut a, Btn::Down);
     }
+    press(&mut a, Btn::A);
     let out = frame(&a);
     assert!(drawn(&out, 500), "the date and time is not grey");
 
@@ -1275,6 +1304,7 @@ fn the_game_boy_page_steps_the_palette_from_auto() {
         QuickRow::SCREEN_GB,
         [
             QuickRow::GbShader,
+            QuickRow::GbOverlay,
             QuickRow::GbColourCorrection,
             QuickRow::GbBlending,
             QuickRow::GbPalette,
@@ -1416,7 +1446,11 @@ fn black_washes(draws: &[Draw]) -> Vec<f32> {
 
 #[test]
 fn wallpaper_tint_hides_until_a_wallpaper_of_your_own_is_picked() {
-    let (d, mut a, _) = on_carousel();
+    let (d, mut a, _) = on_carousel_with(SlotState {
+        wallpaper: WallpaperPick::None,
+        wallpapers_given: true,
+        ..SlotState::default()
+    });
     let dir = d.path().join("Wallpapers");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.png"), b"png").unwrap();
@@ -1425,16 +1459,14 @@ fn wallpaper_tint_hides_until_a_wallpaper_of_your_own_is_picked() {
     assert_eq!(
         a.quick_menu(),
         Some(QuickRow::ShelfMode),
-        "the tint row showed on the default wallpaper"
+        "the tint row showed with no wallpaper"
     );
     press(&mut a, Btn::Up);
     for (pick, shown) in [
-        (WallpaperPick::Blur, false),
-        (WallpaperPick::File("a.png".into()), true),
-        (WallpaperPick::None, false),
         (WallpaperPick::Random, true),
         (WallpaperPick::Shelf, true),
-        (WallpaperPick::Default, false),
+        (WallpaperPick::File("a.png".into()), true),
+        (WallpaperPick::None, false),
     ] {
         press(&mut a, Btn::Right);
         assert_eq!(a.resolved_wallpaper(), pick);
@@ -1503,6 +1535,91 @@ fn the_tint_darkens_your_own_wallpaper_on_the_shelf() {
 }
 
 #[test]
+fn the_tint_darkens_the_menu_as_you_change_it() {
+    use slot_store::WallpaperTint;
+    let (_d, mut a) = on_own_wallpaper(WallpaperTint::Off);
+    open_at(&mut a, QuickRow::WallpaperTint);
+    let menu_washes = |a: &App| {
+        let draws = frame(a);
+        let wall = draws
+            .iter()
+            .position(|d| matches!(d, Draw::Part { tex, .. } if *tex == TexId::from_raw(802)))
+            .expect("the menu is not over the wallpaper");
+        black_washes(&draws[wall..])
+            .into_iter()
+            .fold(1.0, |lit, alpha| lit * (1.0 - alpha))
+    };
+    let mut lit = vec![menu_washes(&a)];
+    for _ in 0..3 {
+        press(&mut a, Btn::Right);
+        a.tick_ms(a.now() + 5_000);
+        lit.push(menu_washes(&a));
+    }
+    assert!(
+        lit.windows(2).all(|w| w[1] < w[0]),
+        "the menu does not darken with each step: {lit:?}"
+    );
+    press(&mut a, Btn::Right);
+    a.tick_ms(a.now() + 5_000);
+    assert_eq!(menu_washes(&a), lit[0], "Off does not bring the menu back");
+}
+
+#[test]
+fn changing_the_tint_peeks_at_the_shelf_then_fades_back() {
+    use slot_store::WallpaperTint;
+    let (_d, mut a) = on_own_wallpaper(WallpaperTint::Off);
+    open_at(&mut a, QuickRow::WallpaperTint);
+    let at = a.now();
+    assert_eq!(
+        a.tint_peek_alpha(at + 500),
+        0.0,
+        "it peeked before a change"
+    );
+    press(&mut a, Btn::Right);
+    assert!(a.tint_peek_alpha(at + 60) > 0.0 && a.tint_peek_alpha(at + 60) < 1.0);
+    assert_eq!(a.tint_peek_alpha(at + 300), 1.0);
+    assert_eq!(a.tint_peek_alpha(at + 2_000), 0.0, "the peek never ended");
+    assert_eq!(a.toast(), Some(Toast::TintLow), "the new tint is not said");
+    a.tick_ms(at + 300);
+    let draws = frame(&a);
+    let peek = draws
+        .iter()
+        .rposition(|d| {
+            matches!(d, Draw::Part { tex, alpha, .. } if *tex == TexId::from_raw(802) && *alpha == 1.0)
+        })
+        .expect("no peek at the wallpaper");
+    assert!(
+        draws[..peek]
+            .iter()
+            .any(|d| matches!(d, Draw::Part { tex, .. } if *tex == TexId::from_raw(802))),
+        "the peek is the menu's own ground, not a layer over it"
+    );
+    assert_eq!(
+        black_washes(&draws[peek..]),
+        vec![0.25],
+        "the peek is not tinted Low"
+    );
+    press(&mut a, Btn::Right);
+    assert_eq!(
+        a.tint_peek_alpha(a.now()),
+        1.0,
+        "a second change dipped the peek"
+    );
+    assert_eq!(
+        a.toast(),
+        Some(Toast::TintMedium),
+        "the toast kept the old tint"
+    );
+    press(&mut a, Btn::Down);
+    assert_eq!(
+        a.tint_peek_alpha(a.now()),
+        0.0,
+        "moving off the row kept the peek"
+    );
+    assert_eq!(a.toast(), None, "moving off the row kept the toast");
+}
+
+#[test]
 fn the_tint_leaves_the_default_wallpaper_alone() {
     let (_d, mut a, _) = on_carousel_with(SlotState {
         wallpaper_tint: slot_store::WallpaperTint::High,
@@ -1510,6 +1627,46 @@ fn the_tint_leaves_the_default_wallpaper_alone() {
     });
     a.set_ground(TexId::from_raw(800));
     assert_eq!(black_washes(&frame(&a)), Vec::<f32>::new());
+}
+
+fn slot_ground_drawn(wallpaper: WallpaperPick, menu: bool) -> bool {
+    let (_d, mut a, _) = on_carousel_with(SlotState {
+        wallpaper,
+        wallpapers_given: true,
+        ..SlotState::default()
+    });
+    a.set_ground(TexId::from_raw(800));
+    a.set_blur(TexId::from_raw(801));
+    if menu {
+        open_at(&mut a, QuickRow::Wallpaper);
+    }
+    frame(&a).iter().any(|d| {
+        matches!(d, Draw::Part { tex, .. }
+            if *tex == TexId::from_raw(800) || *tex == TexId::from_raw(801))
+    })
+}
+
+#[test]
+fn slot_wallpaper_shows_only_when_picked() {
+    for menu in [false, true] {
+        assert!(
+            slot_ground_drawn(WallpaperPick::Default, menu),
+            "menu {menu}"
+        );
+        assert!(slot_ground_drawn(WallpaperPick::Blur, menu), "menu {menu}");
+        assert!(
+            !slot_ground_drawn(WallpaperPick::Shelf, menu),
+            "menu {menu}"
+        );
+        assert!(
+            !slot_ground_drawn(WallpaperPick::Random, menu),
+            "menu {menu}"
+        );
+        assert!(
+            !slot_ground_drawn(WallpaperPick::File("gone.png".into()), menu),
+            "menu {menu}"
+        );
+    }
 }
 
 #[test]
@@ -1684,4 +1841,88 @@ fn a_shader_saved_for_gba_survives_on_a_three_by_two_panel() {
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Named));
     a.set_panel((640, 480));
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Named));
+}
+
+#[test]
+fn battery_display_steps_both_icon_percentage_and_saves() {
+    let (d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::BatteryDisplay);
+    assert_eq!(
+        a.quick_value(QuickRow::BatteryDisplay),
+        Some(QuickValue::Both)
+    );
+    for (want, shown) in [
+        (BatteryDisplay::Icon, QuickValue::Icon),
+        (BatteryDisplay::Percent, QuickValue::Percentage),
+        (BatteryDisplay::Both, QuickValue::Both),
+    ] {
+        press(&mut a, Btn::Right);
+        assert_eq!(read_slot_state(d.path()).battery_display, want);
+        assert_eq!(a.quick_value(QuickRow::BatteryDisplay), Some(shown));
+    }
+    press(&mut a, Btn::Left);
+    assert_eq!(
+        read_slot_state(d.path()).battery_display,
+        BatteryDisplay::Percent
+    );
+}
+
+fn overlay_png(root: &std::path::Path, dir: &str, name: &str, w: u32, h: u32) {
+    let dir = root.join("Overlays").join(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut out = Vec::new();
+    let mut enc = png::Encoder::new(&mut out, w, h);
+    enc.set_color(png::ColorType::Rgba);
+    let mut writer = enc.write_header().unwrap();
+    writer
+        .write_image_data(&vec![0u8; (w * h * 4) as usize])
+        .unwrap();
+    drop(writer);
+    std::fs::write(dir.join(name), out).unwrap();
+}
+
+#[test]
+fn the_overlay_rows_hide_while_the_folders_are_empty() {
+    let (_d, a, _) = on_carousel();
+    let hidden = a.hidden_rows();
+    for row in [
+        QuickRow::GbaOverlay,
+        QuickRow::GbOverlay,
+        QuickRow::GbcOverlay,
+    ] {
+        assert!(hidden.contains(&row), "{row:?} shown with nothing to pick");
+    }
+}
+
+#[test]
+fn the_overlay_row_cycles_off_then_each_file_and_saves() {
+    let (d, mut a, _) = on_carousel();
+    overlay_png(d.path(), "GBC", "a_tile.png", 3, 3);
+    overlay_png(d.path(), "GBC", "b_tile.png", 3, 3);
+    assert!(!a.hidden_rows().contains(&QuickRow::GbcOverlay));
+    open_at(&mut a, QuickRow::GbcOverlay);
+    for want in [Some("a"), Some("b"), None] {
+        press(&mut a, Btn::Right);
+        assert_eq!(
+            a.resolved_overlay(Platform::Gbc).map(|e| e.name).as_deref(),
+            want
+        );
+    }
+    press(&mut a, Btn::Left);
+    assert_eq!(read_slot_state(d.path()).overlay_gbc.as_deref(), Some("b"));
+    assert_eq!(a.resolved_overlay(Platform::Gb), None);
+}
+
+#[test]
+fn an_overlay_that_does_not_fit_this_screen_draws_nothing_and_stays_saved() {
+    let (d, a, _) = on_carousel_with(SlotState {
+        overlay_gba: Some("glass".into()),
+        ..SlotState::default()
+    });
+    overlay_png(d.path(), "GBA", "glass.png", 9999, 9);
+    assert_eq!(a.resolved_overlay(Platform::Gba), None);
+    assert_eq!(
+        read_slot_state(d.path()).overlay_gba.as_deref(),
+        Some("glass")
+    );
 }

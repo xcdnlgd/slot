@@ -743,6 +743,12 @@ fn both_b_and_menu_take_the_about_screen_back_to_the_quick_menu() {
     ] {
         let (mut s, _motor) = common::session_with_platform(d.path());
         s.app_mut().apply(slot_input::Action::QuickMenu);
+        for _ in 0..slot_ui::QuickRow::System.position(&[]) {
+            s.app_mut()
+                .apply(slot_input::Action::GbaDown(slot_input::Btn::Down));
+        }
+        s.app_mut()
+            .apply(slot_input::Action::GbaDown(slot_input::Btn::A));
         for _ in 0..slot_ui::QuickRow::About.position(&[]) {
             s.app_mut()
                 .apply(slot_input::Action::GbaDown(slot_input::Btn::Down));
@@ -832,7 +838,7 @@ fn start_on_the_shelf_opens_the_core_picker_on_the_carts_current_core() {
     app.apply(Action::GbaDown(Btn::B));
     let_it_close(&mut app);
 
-    slot_store::write_selected_core(d.path(), "Emerald", Core::Gpsp).unwrap();
+    slot_store::write_selected_core(d.path(), Platform::Gba, "Emerald", Core::Gpsp).unwrap();
     app.apply(Action::GbaDown(Btn::Start));
     assert_eq!(
         app.core_picker(),
@@ -2283,6 +2289,11 @@ fn the_shader_shortcut_steps_the_seated_carts_shader_both_ways_and_names_it() {
     for (action, want, said) in [
         (
             slot_input::Action::ShaderNext,
+            Some("LCD"),
+            slot_ui::Toast::Shader,
+        ),
+        (
+            slot_input::Action::ShaderNext,
             Some("LCD3x"),
             slot_ui::Toast::Shader,
         ),
@@ -2304,6 +2315,11 @@ fn the_shader_shortcut_steps_the_seated_carts_shader_both_ways_and_names_it() {
         (
             slot_input::Action::ShaderPrev,
             Some("LCD3x"),
+            slot_ui::Toast::Shader,
+        ),
+        (
+            slot_input::Action::ShaderPrev,
+            Some("LCD"),
             slot_ui::Toast::Shader,
         ),
         (

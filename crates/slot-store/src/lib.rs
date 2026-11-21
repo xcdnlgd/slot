@@ -17,6 +17,7 @@ mod gba;
 mod guides;
 pub mod header_index;
 pub mod ini;
+pub mod overlay;
 mod platform;
 mod ring;
 mod scan;
@@ -47,6 +48,7 @@ pub use guides::{
     decode_guide, find_guide, read_guide, read_guide_spot, write_guide_spot, GuideSpot, GUIDES_DIR,
     GUIDE_SPOTS_FILE,
 };
+pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
 pub use platform::Platform;
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{initial, is_hidden, listing, scan, scan_platform, sort_key, Cart, StoreError};
@@ -55,10 +57,10 @@ pub use shaders::{
 };
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
-    bezel_for_scale, bezel_scale, read_slot_state, write_slot_state, Appearance, BezelPick,
-    Blending, Recent, Scale, ShelfMode, SlotState, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
-    BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS, FF_SPEED_DEFAULT, LID_OFF_MIN, RECENTS_MAX,
-    SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
+    bezel_for_scale, bezel_scale, read_slot_state, write_slot_state, Appearance, BatteryDisplay,
+    BezelPick, Blending, Recent, Scale, ShelfMode, SlotState, WallpaperPick, WallpaperTint,
+    BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS, FF_SPEED_DEFAULT,
+    LID_OFF_MIN, RECENTS_MAX, SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
 pub use stamp::{
     civil_from_days, days_from_civil, days_in_month, format_stamp, parse_stamp, stamp_now,
