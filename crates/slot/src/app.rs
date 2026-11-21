@@ -4357,7 +4357,9 @@ impl App {
 
     pub fn status_ink(&self) -> [u8; 3] {
         match self.phase {
-            Phase::Playing { .. } | Phase::Polaroids { .. } => footer_ink(false),
+            Phase::Playing { .. } | Phase::Polaroids { .. } | Phase::QuickMenu { .. } => {
+                footer_ink(false)
+            }
             _ => footer_ink(self.light()),
         }
     }

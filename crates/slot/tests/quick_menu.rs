@@ -229,6 +229,19 @@ fn theme_switches_between_dark_and_light_and_saves() {
 }
 
 #[test]
+fn the_shelf_menu_keeps_the_corner_text_light_in_light_mode() {
+    let (_d, mut a, _) = on_carousel_with(SlotState {
+        appearance: Appearance::Light,
+        ..SlotState::default()
+    });
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(true));
+    a.apply(Action::QuickMenu);
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(false));
+    press(&mut a, Btn::B);
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(true));
+}
+
+#[test]
 fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
     let (_d, mut a, _) = on_carousel();
     a.apply(Action::QuickMenu);
