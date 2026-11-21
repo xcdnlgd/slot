@@ -12,6 +12,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../../.git/HEAD");
     println!("cargo:rerun-if-changed=../../.git/logs/HEAD");
     println!("cargo:rerun-if-changed=../../.git/refs/tags");
+    println!("cargo:rerun-if-changed=../../VERSION");
     println!("cargo:rerun-if-env-changed=SLOT_VERSION");
     if std::path::Path::new("../../.git/packed-refs").exists() {
         println!("cargo:rerun-if-changed=../../.git/packed-refs");
@@ -34,6 +35,12 @@ fn main() {
     let version = std::env::var("SLOT_VERSION")
         .ok()
         .filter(|v| !v.is_empty())
+        .or_else(|| {
+            std::fs::read_to_string("../../VERSION")
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        })
         .or_else(|| git(&["describe", "--tags", "--abbrev=0"]))
         .map(|t| t.trim_start_matches('v').to_string())
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into());
