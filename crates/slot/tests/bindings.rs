@@ -906,24 +906,27 @@ fn binding_fast_forward_toggle_to_r2_takes_it_from_fast_forward_without_a_toast(
 }
 
 #[test]
-fn a_collection_binding_that_matches_a_shelf_binding_is_flagged() {
+fn a_video_binding_that_matches_a_shelf_binding_is_flagged() {
     let d = shelf_card();
     let mut keys = CarouselKeys::default();
-    keys.set(CarouselAction::NextCollection, Binding::plain(Device::R1));
+    keys.set(CarouselAction::NextVideo, Binding::plain(Device::R1));
     write_carousel(d.path(), &keys).expect("write carousel");
     let (s, _) = on_shelf(d.path());
-    assert_eq!(s.app().clash(QuickRow::CollNext), Some(QuickRow::ShelfNext));
+    assert_eq!(
+        s.app().clash(QuickRow::ShelfNextVideo),
+        Some(QuickRow::ShelfNext)
+    );
 }
 
 #[test]
-fn collection_defaults_reach_the_shelf_as_actions() {
+fn video_defaults_reach_the_shelf_as_actions() {
     let d = shelf_card();
     let (s, _) = on_shelf(d.path());
     let entries = s.app().binding_table().entries();
     let next = entries
         .iter()
-        .find(|e| e.action == Action::NextCollection)
-        .expect("no Next entry");
+        .find(|e| e.action == Action::NextVideo)
+        .expect("no Next Video entry");
     assert_eq!(
         next.chord,
         slot_input::Chord {
@@ -932,41 +935,7 @@ fn collection_defaults_reach_the_shelf_as_actions() {
         }
     );
     assert_eq!(next.contexts, slot_input::Contexts::SHELF);
-    assert!(!entries
-        .iter()
-        .any(|e| e.chord.modifier == Some(slot_input::Mod::Select)
-            && e.contexts == slot_input::Contexts::SHELF));
-    for row in QuickRow::COLLECTION_KEYS {
+    for row in QuickRow::SHELF_KEYS {
         assert_eq!(s.app().clash(row), None, "{row:?} clashes by default");
     }
-}
-
-#[test]
-fn reset_all_on_the_collections_page_leaves_the_shelf_page_alone() {
-    let d = shelf_card();
-    let mut keys = CarouselKeys::default();
-    keys.set(CarouselAction::PreviousShelf, Binding::plain(Device::X));
-    keys.set(CarouselAction::NextCollection, Binding::plain(Device::Y));
-    write_carousel(d.path(), &keys).expect("write carousel");
-    let (mut s, mut now) = on_shelf(d.path());
-    tap(&mut s, &mut now, Btn::Menu);
-    for _ in 0..QuickRow::Controls.position(&[]) {
-        tap(&mut s, &mut now, Btn::Down);
-    }
-    tap(&mut s, &mut now, Btn::A);
-    tap(&mut s, &mut now, Btn::Down);
-    tap(&mut s, &mut now, Btn::A);
-    assert_eq!(s.app().quick_menu(), Some(QuickRow::CollPrev));
-    tap(&mut s, &mut now, Btn::Y);
-    assert!(s.app().reset_prompt());
-    tap(&mut s, &mut now, Btn::A);
-    let back = read_carousel(d.path());
-    assert_eq!(
-        back.get(CarouselAction::NextCollection),
-        CarouselKeys::default().get(CarouselAction::NextCollection)
-    );
-    assert_eq!(
-        back.get(CarouselAction::PreviousShelf),
-        Binding::plain(Device::X)
-    );
 }

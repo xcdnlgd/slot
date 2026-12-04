@@ -24,12 +24,6 @@ fn a_space_before_the_extension_is_swept_and_everything_follows() {
     write_gb_cart(&d, "Super Mario Land ", "SML");
     put(d.path(), "Saves/GB/Super Mario Land .sav", b"save");
     put(d.path(), "Labels/GB/Super Mario Land .png", b"label");
-    put(
-        d.path(),
-        "Collections/Platformers.txt",
-        b"gb/Super Mario Land \n",
-    );
-    put(d.path(), "Collections/order.txt", b"Platformers\n");
     write_slot_state(
         d.path(),
         &SlotState {
@@ -53,17 +47,6 @@ fn a_space_before_the_extension_is_swept_and_everything_follows() {
         b"save"
     );
     assert!(root.join("Labels/GB/Super Mario Land.png").is_file());
-    let platformers = slot_store::read_collections(root)
-        .into_iter()
-        .find(|c| c.name == "Platformers")
-        .unwrap();
-    assert_eq!(
-        platformers.games,
-        [Recent {
-            platform: Platform::Gb,
-            stem: "Super Mario Land".into()
-        }]
-    );
     assert_eq!(stems(&a), ["Super Mario Land"]);
     assert_eq!(
         slot_store::read_slot_state(root).favorites,

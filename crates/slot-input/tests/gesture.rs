@@ -1,7 +1,7 @@
 use slot_input::RawEvent::{Down, Up};
 use slot_input::{
     Action::*, Btn, Btn::*, Chord, Context, Gestures, Mod, RawEvent, MENU_HOLD_MS, POWER_HOLD_MS,
-    SELECT_CHORD_MS, SELECT_HOLD_MS, SELECT_TAP_MS, VOLUME_REPEAT_DELAY_MS, VOLUME_REPEAT_MS,
+    SELECT_CHORD_MS, SELECT_TAP_MS, VOLUME_REPEAT_DELAY_MS, VOLUME_REPEAT_MS,
 };
 
 fn today() -> Vec<(Chord, slot_input::Action)> {
@@ -1072,76 +1072,23 @@ fn shelf(extra: Vec<(Chord, slot_input::Action)>) -> Gestures {
     g
 }
 
-fn holds(actions: &[slot_input::Action]) -> usize {
-    actions.iter().filter(|a| **a == SelectHold).count()
-}
-
-#[test]
-fn holding_select_on_the_shelf_starts_selecting() {
-    let mut g = shelf(vec![]);
-    g.feed(Down(Select), 0);
-    assert_eq!(holds(&g.tick(SELECT_HOLD_MS - 1)), 0);
-    assert_eq!(holds(&g.tick(SELECT_HOLD_MS)), 1);
-    assert_eq!(holds(&g.tick(1500)), 0);
-    assert!(!g.feed(Up(Select), 1600).contains(&SelectTap));
-}
-
-#[test]
-fn a_chord_during_the_hold_never_starts_selecting() {
-    let mut g = shelf(vec![]);
-    g.feed(Down(Select), 0);
-    assert_eq!(g.feed(Down(Btn::Up), 100), vec![BrightnessUp]);
-    g.feed(Up(Btn::Up), 150);
-    assert_eq!(holds(&g.tick(1200)), 0);
-    assert_eq!(holds(&g.tick(3000)), 0);
-}
-
-#[test]
-fn a_plain_press_during_the_hold_never_starts_selecting() {
-    let mut g = shelf(vec![]);
-    g.feed(Down(Select), 0);
-    g.feed(Down(A), 300);
-    g.feed(Up(A), 350);
-    assert_eq!(holds(&g.tick(1200)), 0);
-}
-
-#[test]
-fn repeated_shoulder_taps_under_select_never_start_selecting() {
-    let mut g = shelf(vec![(
-        Chord {
-            modifier: Some(Mod::Select),
-            button: L1,
-        },
-        LoadState,
-    )]);
-    g.feed(Down(Select), 0);
-    let mut all = Vec::new();
-    for at in [100, 700, 1300] {
-        let fired = g.feed(Down(L1), at);
-        assert!(fired.contains(&LoadState), "tap at {at} gave {fired:?}");
-        all.extend(fired);
-        all.extend(g.feed(Up(L1), at + 50));
-        all.extend(g.tick(at + 100));
-    }
-    assert_eq!(holds(&all), 0);
-}
-
 #[test]
 fn a_select_tap_still_opens_the_studio() {
     let mut g = shelf(vec![]);
     g.feed(Down(Select), 0);
     let up = g.feed(Up(Select), 100);
     assert!(up.contains(&SelectTap));
-    assert_eq!(holds(&up), 0);
-    assert_eq!(holds(&g.tick(2000)), 0);
 }
 
 #[test]
-fn holding_select_in_game_never_starts_selecting() {
-    let mut g = gestures();
+fn a_long_select_hold_never_opens_the_studio() {
+    let mut g = shelf(vec![]);
     g.feed(Down(Select), 0);
-    assert_eq!(holds(&g.tick(SELECT_HOLD_MS)), 0);
-    assert_eq!(holds(&g.tick(1500)), 0);
+    let held = g.tick(1500);
+    assert!(!held.contains(&SelectTap));
+    let up = g.feed(Up(Select), 1600);
+    assert!(!up.contains(&SelectTap));
+    assert!(up.contains(&GbaUp(Btn::Select)));
 }
 
 fn carousel() -> Gestures {

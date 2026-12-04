@@ -149,6 +149,7 @@ For every upstream commit:
    - `video_mode`
    - DS+ dual-screen or DSperate paths
    - KMS layouts or panels this fork does not support
+   - collections, `Shelf Mode`, and the multi-select add-to-collection flow
 4. Prefer `git cherry-pick -x <sha>` when it applies cleanly.
 5. Otherwise port manually and say `Ported from upstream <sha>` in the
    commit message.

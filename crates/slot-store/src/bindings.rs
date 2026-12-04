@@ -549,8 +549,8 @@ pub enum CarouselAction {
     NextShelf,
     Favorite,
     ForgetRecent,
-    PreviousCollection,
-    NextCollection,
+    PreviousVideo,
+    NextVideo,
 }
 
 impl CarouselAction {
@@ -559,8 +559,8 @@ impl CarouselAction {
         CarouselAction::NextShelf,
         CarouselAction::Favorite,
         CarouselAction::ForgetRecent,
-        CarouselAction::PreviousCollection,
-        CarouselAction::NextCollection,
+        CarouselAction::PreviousVideo,
+        CarouselAction::NextVideo,
     ];
 
     pub fn label(self) -> &'static str {
@@ -569,8 +569,8 @@ impl CarouselAction {
             CarouselAction::NextShelf => "Next Shelf",
             CarouselAction::Favorite => "Favorite",
             CarouselAction::ForgetRecent => "Remove Recent",
-            CarouselAction::PreviousCollection => "Previous",
-            CarouselAction::NextCollection => "Next",
+            CarouselAction::PreviousVideo => "Previous Video",
+            CarouselAction::NextVideo => "Next Video",
         }
     }
 
@@ -580,8 +580,8 @@ impl CarouselAction {
             CarouselAction::NextShelf => "next_shelf",
             CarouselAction::Favorite => "favorite",
             CarouselAction::ForgetRecent => "remove_recent",
-            CarouselAction::PreviousCollection => "previous_collection",
-            CarouselAction::NextCollection => "next_collection",
+            CarouselAction::PreviousVideo => "previous_video",
+            CarouselAction::NextVideo => "next_video",
         }
     }
 
@@ -620,16 +620,13 @@ impl CarouselKeys {
     }
 }
 
-pub const SHELF_ACTIONS: [CarouselAction; 4] = [
+pub const SHELF_ACTIONS: [CarouselAction; 6] = [
     CarouselAction::PreviousShelf,
     CarouselAction::NextShelf,
     CarouselAction::Favorite,
     CarouselAction::ForgetRecent,
-];
-
-pub const COLLECTION_ACTIONS: [CarouselAction; 2] = [
-    CarouselAction::PreviousCollection,
-    CarouselAction::NextCollection,
+    CarouselAction::PreviousVideo,
+    CarouselAction::NextVideo,
 ];
 
 pub fn read_carousel(root: &Path) -> CarouselKeys {

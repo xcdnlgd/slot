@@ -407,7 +407,7 @@ fn brightest(face: &slot_ui::UndoFace) -> u8 {
 fn a_refusal_reads_brighter_and_larger_than_a_hint() {
     let hint = slot_ui::Keyboard::new(
         slot_ui::Layout::General,
-        "New Collection",
+        "New Network",
         Some("Name taken"),
         "",
     );

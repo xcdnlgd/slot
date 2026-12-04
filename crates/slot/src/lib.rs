@@ -25,7 +25,6 @@ pub mod crash {
     pub fn install() {}
 }
 pub mod drc;
-pub mod editing;
 pub mod emu;
 pub mod face_builder;
 pub mod fetch_art;
