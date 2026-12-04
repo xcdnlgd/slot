@@ -34,30 +34,6 @@ pub struct Recent {
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
-pub enum ShelfMode {
-    #[default]
-    All,
-    Collections,
-}
-
-impl ShelfMode {
-    pub fn key(self) -> &'static str {
-        match self {
-            ShelfMode::All => "all",
-            ShelfMode::Collections => "collections",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<ShelfMode> {
-        match value {
-            "all" => Some(ShelfMode::All),
-            "collections" => Some(ShelfMode::Collections),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 pub enum Appearance {
     #[default]
     Dark,
@@ -431,8 +407,6 @@ pub struct SlotState {
     pub favorites: Vec<Recent>,
     pub shelf: Option<String>,
     pub shelf_cart: Option<Recent>,
-    pub shelf_mode: ShelfMode,
-    pub collection: Option<String>,
     pub gba_video: bool,
 }
 
@@ -592,8 +566,6 @@ impl Default for SlotState {
             favorites: Vec::new(),
             shelf: None,
             shelf_cart: None,
-            shelf_mode: ShelfMode::All,
-            collection: None,
             gba_video: false,
         }
     }
@@ -737,11 +709,6 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
             r.stem
         ))
     ));
-    text.push_str(&format!("shelf_mode={}\n", s.shelf_mode.key()));
-    text.push_str(&format!(
-        "collection={}\n",
-        s.collection.as_deref().unwrap_or("")
-    ));
     text.push_str(&format!("gba_video={}\n", s.gba_video as u8));
     atomic_write(&state_path(root), text.as_bytes())?;
     write_list(root, RECENTS_FILE, &s.recents)?;
@@ -809,8 +776,6 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut blending_gbc = None;
     let mut shelf = None;
     let mut shelf_cart = None;
-    let mut shelf_mode = None;
-    let mut collection = None;
     let mut gba_video = None;
     for line in text.lines().filter(|l| !l.is_empty()) {
         let Some((key, value)) = line.split_once('=') else {
@@ -881,8 +846,6 @@ fn parse(text: &str) -> Option<SlotState> {
             "blending_gbc" => blending_gbc = Blending::parse(value),
             "shelf" => shelf = Some(value.to_string()).filter(|v| !v.is_empty()),
             "shelf_cart" => shelf_cart = recent_value(value),
-            "shelf_mode" => shelf_mode = ShelfMode::parse(value),
-            "collection" => collection = Some(value.to_string()).filter(|v| !v.is_empty()),
             "gba_video" => gba_video = flag(value),
             "shader_gb" => shader_gb = Some(value.to_string()),
             "shader_gbc" => shader_gbc = Some(value.to_string()),
@@ -971,8 +934,6 @@ fn parse(text: &str) -> Option<SlotState> {
         favorites: Vec::new(),
         shelf,
         shelf_cart,
-        shelf_mode: shelf_mode.unwrap_or(fallback.shelf_mode),
-        collection,
         gba_video: gba_video.unwrap_or(false),
     })
 }

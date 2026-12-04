@@ -42,7 +42,7 @@ fn the_link_ending_says_who_ended_it() {
 fn the_banner_says_what_happened_and_never_what_is_on_screen() {
     let all = Toast::all();
     assert_eq!(
-        all[..27],
+        all[..26],
         [
             Toast::StateSaved,
             Toast::StateLoaded,
@@ -66,7 +66,6 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
             Toast::CardRepaired,
             Toast::CardRepairFailed,
             Toast::Forgotten,
-            Toast::Collection,
             Toast::TintOff,
             Toast::TintLow,
             Toast::TintMedium,
@@ -77,12 +76,12 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
     let palettes = GbColors::all().count();
     assert_eq!(palettes, 49);
     assert_eq!(
-        all[27..27 + palettes],
+        all[26..26 + palettes],
         GbColors::all().map(Toast::Palette).collect::<Vec<_>>()[..],
         "the palette banners do not follow the fixed ones in palette order"
     );
     assert_eq!(
-        all[27 + palettes..],
+        all[26 + palettes..],
         QuickRow::ALL
             .into_iter()
             .filter(|r| r.binds())
@@ -452,17 +451,14 @@ fn ink_bands(f: &slot_ui::CartFace) -> Vec<(u32, u32, u32)> {
 
 #[test]
 fn a_short_toast_stays_on_one_line() {
-    let f = toast_face_text(Toast::Collection, "Added 2 to Pokemon");
+    let f = toast_face_text(Toast::Forgotten, "Added 2 to Pokemon");
     assert_eq!(ink_bands(&f).len(), 1, "{:?}", ink_bands(&f));
 }
 
 #[test]
 fn a_long_toast_wraps_onto_two_even_lines_at_full_size() {
     let short = ink_bands(&toast_face(Toast::StateSaved));
-    let f = toast_face_text(
-        Toast::Collection,
-        "Removed from A Very Long Collection Name",
-    );
+    let f = toast_face_text(Toast::Forgotten, "A very long banner that has to wrap");
     let bands = ink_bands(&f);
     assert_eq!(bands.len(), 2, "{bands:?}");
     for (_, h, _) in &bands {
@@ -495,11 +491,7 @@ fn a_toast_is_set_the_size_of_the_shelf_title() {
 fn a_two_line_toast_deepens_the_band_to_hold_it() {
     let mut h = Hud::new();
     h.set_toasts((0..Toast::all().len()).map(TexId::from_raw).collect());
-    h.toast_saying(
-        Toast::Collection,
-        "Removed from A Very Long Collection Name",
-        0,
-    );
+    h.toast_saying(Toast::Forgotten, "A very long banner that has to wrap", 0);
     let mut out = Vec::new();
     h.draw(Canvas::DEFAULT, 0, &mut out);
     let band = out

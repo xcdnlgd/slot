@@ -3,7 +3,6 @@ use crate::{Btn, Millis, RawEvent};
 pub const SELECT_CHORD_MS: Millis = 600;
 
 pub const SELECT_TAP_MS: Millis = 50;
-pub const SELECT_HOLD_MS: Millis = 600;
 pub const FAVORITE_HOLD_MS: Millis = 485;
 pub const LIFT_HOLD_MS: Millis = 450;
 pub const MENU_TAP_MS: Millis = 250;
@@ -66,11 +65,10 @@ pub enum Action {
     NextShelf,
     Favorite,
     ForgetRecent,
-    SelectHold,
     FavoriteHold,
     ForgetRecentHold,
-    PreviousCollection,
-    NextCollection,
+    PreviousVideo,
+    NextVideo,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
@@ -142,7 +140,6 @@ enum Select {
         since: Millis,
         chorded: bool,
         sent: Option<Millis>,
-        quiet: bool,
     },
     ReleaseDue(Millis),
 }
@@ -333,18 +330,6 @@ impl Gestures {
                 out.extend(self.hand_over_select(now));
             }
         }
-        if let Select::Held {
-            since,
-            chorded: false,
-            quiet: quiet @ true,
-            ..
-        } = &mut self.select
-        {
-            if self.context == Context::Shelf && now.saturating_sub(*since) >= SELECT_HOLD_MS {
-                *quiet = false;
-                out.push(Action::SelectHold);
-            }
-        }
         if let Some((_, action, since, fired @ false)) = &mut self.held_tap {
             let hold = match action {
                 Action::Favorite => FAVORITE_HOLD_MS,
@@ -384,11 +369,6 @@ impl Gestures {
     }
 
     fn down(&mut self, b: Btn, now: Millis) -> Vec<Action> {
-        if let Select::Held { quiet, .. } = &mut self.select {
-            if b != Btn::Select {
-                *quiet = false;
-            }
-        }
         if !matches!(b, Btn::Menu | Btn::Select) && self.menu_held() {
             self.menu_chorded = true;
             self.menu_down_at = None;
@@ -574,7 +554,6 @@ impl Gestures {
                 since: now,
                 chorded: false,
                 sent: None,
-                quiet: true,
             };
         }
         out

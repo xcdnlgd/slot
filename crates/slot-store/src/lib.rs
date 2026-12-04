@@ -8,7 +8,6 @@ macro_rules! eprintln {
 mod atomic;
 mod bindings;
 pub mod cart_shell;
-mod collections;
 mod config;
 mod core;
 pub mod gb;
@@ -31,13 +30,9 @@ pub use atomic::{atomic_write, sweep_temps};
 pub use bindings::{
     read_carousel, read_controls, read_shortcuts, write_carousel, write_controls, write_shortcuts,
     Binding, CarouselAction, CarouselKeys, Controls, Device, GameButton, Modifier, Shortcut,
-    ShortcutKeys, COLLECTION_ACTIONS, SHELF_ACTIONS,
+    ShortcutKeys, SHELF_ACTIONS,
 };
 pub use cart_shell::{Outline, ShellChoice, ShellFinish, CART_SHELL_FILE, LABELS_SHELL_FILE};
-pub use collections::{
-    delete_collection, name_ok, read_collections, write_collection, write_order, Collection,
-    COLLECTIONS_DIR, ORDER_FILE,
-};
 pub use config::{move_config, CONFIG_DIR};
 pub use core::{
     core_for_platform, read_selected_cores, write_selected_core, Core, SELECTED_CORE_FILE,
@@ -61,9 +56,9 @@ pub use shaders::{
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
     bezel_for_scale, bezel_scale, legacy_turbo_off, read_slot_state, write_slot_state, Appearance,
-    BatteryDisplay, BezelPick, Blending, Recent, Scale, ShelfMode, SlotState, WallpaperPick,
-    WallpaperTint, BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS,
-    FF_SPEED_DEFAULT, LID_OFF_MIN, RECENTS_MAX, SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
+    BatteryDisplay, BezelPick, Blending, Recent, Scale, SlotState, WallpaperPick, WallpaperTint,
+    BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS, FF_SPEED_DEFAULT,
+    LID_OFF_MIN, RECENTS_MAX, SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
 pub use stamp::{
     civil_from_days, days_from_civil, days_in_month, format_stamp, parse_stamp, stamp_now,

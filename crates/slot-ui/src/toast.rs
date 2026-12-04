@@ -30,7 +30,6 @@ pub enum Toast {
     CardRepaired,
     CardRepairFailed,
     Forgotten,
-    Collection,
     TintOff,
     TintLow,
     TintMedium,
@@ -40,7 +39,7 @@ pub enum Toast {
 }
 
 impl Toast {
-    const FIXED: [Toast; 27] = [
+    const FIXED: [Toast; 26] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -63,7 +62,6 @@ impl Toast {
         Toast::CardRepaired,
         Toast::CardRepairFailed,
         Toast::Forgotten,
-        Toast::Collection,
         Toast::TintOff,
         Toast::TintLow,
         Toast::TintMedium,
@@ -156,7 +154,6 @@ impl Toast {
             Toast::CardRepaired => "SD card repaired",
             Toast::CardRepairFailed => "Card repair failed",
             Toast::Forgotten => "Network forgotten",
-            Toast::Collection => "Collection",
             Toast::TintOff => "Wallpaper Tint: Off",
             Toast::TintLow => "Wallpaper Tint: 25%",
             Toast::TintMedium => "Wallpaper Tint: 45%",

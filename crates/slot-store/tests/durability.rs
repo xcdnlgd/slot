@@ -3,8 +3,8 @@ mod common;
 use common::tmp_root;
 use slot_store::{
     atomic_write, read_slot_state, sweep_temps, write_slot_state, Appearance, BatteryDisplay,
-    BezelPick, Blending, Core, GbPalette, Platform, Recent, Scale, ShelfMode, SlotState,
-    WallpaperPick, WallpaperTint, Zone, FF_SPEEDS, FF_SPEED_DEFAULT,
+    BezelPick, Blending, Core, GbPalette, Platform, Recent, Scale, SlotState, WallpaperPick,
+    WallpaperTint, Zone, FF_SPEEDS, FF_SPEED_DEFAULT,
 };
 use tempfile::tempdir;
 
@@ -288,8 +288,6 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             rewind: true,
             gb_palettes: false,
             gb_palette: GbPalette::DEFAULT,
-            shelf_mode: ShelfMode::All,
-            collection: None,
             gba_video: false,
             appearance: Appearance::Dark,
             wallpaper: WallpaperPick::Default,

@@ -2,8 +2,7 @@
 
 Four submenus for adjusting controls can be found in Settings → Controls.
 
-- **Shelf**: the keys for getting around the shelf. Previous Shelf, Next Shelf, Favorite and Remove Recent.
-- **Collections**: the keys for flipping through [collections](collections.md), Previous and Next.
+- **Shelf**: the keys for getting around the shelf. Previous Shelf, Next Shelf, Previous Video, Next Video, Favorite and Remove Recent.
 - **Shortcuts**: everything you do with a chord in game. Save and load states, brightness, blue light, shaders, palettes, color correction, screenshots, fast-forward, rewind and the [solar sensor](playing.md#solar-sensor).
 - **In-Game**: which console button each button on your device presses. This is where you'd swap A and B, or move Turbo A and Turbo B off X and Y.
 
@@ -87,29 +86,8 @@ Hold <kbd>A</kbd>
 <kbd>START</kbd>
 :   Choose which emulator runs the cart (GBA only)
 
-Hold <kbd>Y</kbd>
-:   Add the game to a collection
-
-Hold <kbd>SELECT</kbd>
-:   Check several games to add to a collection
-
-</div>
-
-### Collections
-
-<div class="keys" markdown>
-
 <kbd>L2</kbd> / <kbd>R2</kbd>
-:   Previous / next collection, on Favorites
-
-Hold <kbd>Y</kbd>
-:   Take the game out of the collection you're on
-
-<kbd>X</kbd>
-:   Pick up the game to move it
-
-Hold <kbd>X</kbd>
-:   Pick up the whole collection to move it
+:   Previous / next GBA Video shelf, when the card has video carts
 
 </div>
 
