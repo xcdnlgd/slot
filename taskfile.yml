@@ -7,6 +7,7 @@ vars:
     sh: uname -m
   HOST_VENDOR: '{{if eq .HOST_ARCH "arm64"}}aarch64{{else}}{{.HOST_ARCH}}{{end}}'
   DLL_EXT: '{{if eq .HOST_OS "Darwin"}}dylib{{else}}so{{end}}'
+  WEB: '{{.WEB | default "0"}}'
   CORE: vendor/{{.HOST_VENDOR}}/mgba_libretro.{{.DLL_EXT}}
   GPSP_HOST: vendor/{{.HOST_VENDOR}}/gpsp_libretro.{{.DLL_EXT}}
   GAMBATTE_HOST: vendor/{{.HOST_VENDOR}}/gambatte_libretro.{{.DLL_EXT}}
@@ -271,17 +272,22 @@ tasks:
       - bun run build
 
   dist:
-    desc: Build the copy-to-SD2 tree, OUT defaults to ./dist
-    deps: [ core, release, web ]
+    desc: >-
+      Build the copy-to-SD2 tree, OUT defaults to ./dist. The web page is
+      built and copied only with WEB=1
+    deps: [ core, release ]
     vars:
       OUT: '{{.OUT | default "dist"}}'
     cmds:
+      - task: web
+        if: '{{eq .WEB "1"}}'
       - rm -rf {{.OUT}}
       - ./target/release/slot --init-root {{.OUT}}
       - cp -R card/Shaders/* {{.OUT}}/Shaders/
       - cp target/release/slot {{.OUT}}/System/slot
       - cp {{.CORE}} {{.GPSP_HOST}} {{.GAMBATTE_HOST}} {{.OUT}}/System/
-      - cp -R web/dist {{.OUT}}/System/web
+      - cmd: cp -R web/dist {{.OUT}}/System/web
+        if: '{{eq .WEB "1"}}'
       - 'echo "dist ready at {{.OUT}}, copy its contents to SD2"'
 
   core:device:
@@ -448,11 +454,15 @@ tasks:
       - 'echo "built target-device/device/examples/core_bench, adb push it to /tmp/core_bench"'
 
   dist:device:
-    desc: Build the SD2 tree for an H700 device, OUT defaults to ./dist-device
-    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device, web ]
+    desc: >-
+      Build the SD2 tree for an H700 device, OUT defaults to ./dist-device.
+      The web page is built and copied only with WEB=1
+    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device ]
     vars:
       OUT: '{{.OUT | default "dist-device"}}'
     cmds:
+      - task: web
+        if: '{{eq .WEB "1"}}'
       - rm -rf {{.OUT}}
       - |
         set -eu
@@ -467,7 +477,8 @@ tasks:
       - cp target-device/device/slot {{.OUT}}/System/slot
       - cp -R card/System/* {{.OUT}}/System/
       - cp -R card/Shaders/* {{.OUT}}/Shaders/
-      - cp -R web/dist {{.OUT}}/System/web
+      - cmd: cp -R web/dist {{.OUT}}/System/web
+        if: '{{eq .WEB "1"}}'
       - for d in Bezels Labels Wallpapers; do cp card/$d/README.txt {{.OUT}}/$d/; done
       - file {{.DEVICE_CORE}} | grep -q aarch64
       - file {{.DEVICE_GPSP}} | grep -q aarch64

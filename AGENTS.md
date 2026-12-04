@@ -25,6 +25,9 @@ cargo build --release -p slot
 go-task dist
 ```
 
+`dist` and `dist:device` skip the Server web page unless `WEB=1` is passed,
+because the fork's build hosts do not have bun.
+
 ## Device builds
 
 Device builds are **not** Rust cross-compilation. `build:device` runs the
