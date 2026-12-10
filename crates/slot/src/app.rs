@@ -6739,13 +6739,6 @@ impl App {
             return;
         }
         if self.core == Core::Mgba {
-            let wireless = self
-                .seated()
-                .is_some_and(|stem| self.link_mode(stem).0 == LinkKind::Wireless);
-            if wireless {
-                self.hud.toast(Toast::NeedsGpsp, self.now());
-                return;
-            }
             self.link_hardware = LinkKind::Cable;
             self.radio.ask(RadioJob::Warm);
             self.game_menu = Some(GameMenu::Pick(self.last_role));

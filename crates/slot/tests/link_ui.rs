@@ -1549,20 +1549,26 @@ fn a_cart_gpsp_cannot_link_is_refused_on_gpsp_and_carried_by_mgbas_cable() {
 }
 
 #[test]
-fn a_wireless_adapter_cart_on_mgba_still_says_to_switch_to_gpsp() {
-    let d = common::tmp_root_with_carts(&["Emerald", "Zzz"]);
-    common::write_retail_header(&d, "Emerald", "POKEMON EMER", "BPEE");
-    let mut app = seated_on(&d, Core::Mgba);
-    app.apply(Action::GameMenu);
-    assert!(
-        !app.game_menu_open(),
-        "mGBA offered a cable to a cart that talks to the Wireless Adapter"
-    );
-    assert_eq!(
-        app.toast(),
-        Some(Toast::NeedsGpsp),
-        "a cart gpSP can carry was told there is no link support for it"
-    );
+fn a_wireless_adapter_cart_on_mgba_links_over_cable() {
+    for (stem, title, code) in [
+        ("Emerald", "POKEMON EMER", "BPEE"),
+        ("Mario Golf", "MARIOGOLFADV", "BMGE"),
+    ] {
+        let d = common::tmp_root_with_carts(&[stem, "Zzz"]);
+        common::write_retail_header(&d, stem, title, code);
+        let mut app = seated_on(&d, Core::Mgba);
+        app.apply(Action::GameMenu);
+        assert!(
+            app.game_menu_open(),
+            "{stem} was refused on mGBA, which can link it by cable"
+        );
+        assert_eq!(app.toast(), None, "{stem} was told to switch cores");
+        assert_eq!(
+            drawn_hardware(&app),
+            LinkKind::Cable,
+            "{stem} was not drawn with a cable"
+        );
+    }
 }
 
 #[test]

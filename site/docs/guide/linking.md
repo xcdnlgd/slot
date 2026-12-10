@@ -28,6 +28,8 @@ It depends on the game and the emulator.
 
 Game Boy, Game Boy Color and GBA games on mGBA link like a cable. The host sends its game over and both devices run the same thing in lockstep. That's how Mario Kart works.
 
+Games that support the Wireless Adapter link by cable here too: the game finds no adapter and uses its cable mode. The adapter itself is only emulated by gpSP, so wireless-only modes such as the Union Room need gpSP.
+
 While you're linked like this, the joining player is playing the host's game. Your own save and resume state on the joining device are left alone.
 
 Both devices need the same BIOS setup. If one has a `gba_bios.bin` and the other doesn't, the link ends with "BIOS does not match".
@@ -40,7 +42,6 @@ Trading Pokémon? Put the game on gpSP first with <kbd>START</kbd> on the shelf,
 
 Pokémon FireRed, LeafGreen and Emerald can switch between cable and wireless with <kbd>SELECT</kbd> on the link screen.
 
-If slot says "Please switch to gpSP", the game needs the wireless adapter. Change the emulator with <kbd>START</kbd> on the shelf. See [Playing Games](playing.md).
 
 ## While you're linked
 
