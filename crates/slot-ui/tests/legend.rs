@@ -28,8 +28,8 @@ fn footer_legends_keep_the_hint_on_the_inner_side() {
     assert_eq!(link.len(), 7);
     assert!(link.iter().all(|f| f.h == MOUTH_H as u32));
     assert!(
-        hint_is_beside(&link[1], true),
-        "Mode sits to the right of Select"
+        hint_is_beside(&link[1], false),
+        "Mode sits to the left of Select"
     );
     assert!(
         hint_is_beside(&link[2], false),
