@@ -7,7 +7,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 setup() {
-	rm -rf "$TMP/card" "$TMP/run"
+	rm -rf "$TMP/card" "$TMP/run" "$TMP/sys"
 	mkdir -p "$TMP/card/System" "$TMP/run"
 	: > "$TMP/card/System/led.sh"
 	: > "$TMP/card/System/lid.sh"
@@ -15,7 +15,8 @@ setup() {
 
 launch() {
 	SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" AGS_HOLD=0 \
-		AGS_MV="${MV_FAKE:-mv}" AGS_SYNC="$TMP/sync" sh "$SCRIPT" 2>/dev/null || true
+		AGS_SYSFS="$TMP/sys" AGS_MV="${MV_FAKE:-mv}" AGS_SYNC="$TMP/sync" \
+		sh "$SCRIPT" 2>/dev/null || true
 }
 
 printf '#!/bin/sh\necho "$*" >> "%s"\n' "$TMP/splash.log" > "$TMP/splash"
@@ -51,7 +52,8 @@ logo_boot() {
 	: > "$TMP/splash.log"
 	: > "$TMP/slot.log"
 	SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" AGS_HOLD=0 \
-		AGS_LOADER="$TMP/loader" AGS_SYNC="$TMP/sync" sh "$SCRIPT" 2>/dev/null || true
+		AGS_SYSFS="$TMP/sys" AGS_LOADER="$TMP/loader" AGS_SYNC="$TMP/sync" \
+		sh "$SCRIPT" 2>/dev/null || true
 }
 
 setup
@@ -197,5 +199,21 @@ launch
 : > "$TMP/run/slotwifi.on"
 launch
 grep -qx "wifi stop" "$TMP/link.log" 2>/dev/null || fail "WiFi left up by a crashed run was not torn down"
+
+setup
+mkdir -p "$TMP/sys/kernel/debug/dispdbg" "$TMP/sys/class/power_supply/axp2202-battery"
+printf ' gpio-135 (                    |hall switch         ) in  lo    \n' > "$TMP/sys/kernel/debug/gpio"
+echo 13 > "$TMP/sys/kernel/debug/dispdbg/param"
+mkdir -p "$TMP/card/Config" "$TMP/card/Cache"
+echo mine > "$TMP/card/Config/bootlogo.bmp"
+logo_boot
+[ "$(cat "$TMP/sys/kernel/debug/dispdbg/param")" = 0 ] || fail "a shut lid left the backlight lit"
+[ ! -s "$TMP/splash.log" ] || fail "a shut lid showed a splash: $(cat "$TMP/splash.log")"
+
+printf ' gpio-135 (                    |hall switch         ) in  hi    \n' > "$TMP/sys/kernel/debug/gpio"
+echo 13 > "$TMP/sys/kernel/debug/dispdbg/param"
+logo_boot
+grep -q 'INSTALLING BOOT LOGO' "$TMP/splash.log" || fail "an open lid showed no pill"
+[ "$(cat "$TMP/sys/kernel/debug/dispdbg/param")" = 13 ] || fail "an open lid changed the backlight"
 
 echo "launch: all passed"

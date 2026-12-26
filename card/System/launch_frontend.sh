@@ -10,6 +10,7 @@ MV="${AGS_MV:-mv}"
 HOLD="${AGS_HOLD:-2}"
 SYNC="${AGS_SYNC:-sync}"
 LOADER="${AGS_LOADER:-/lib/ld-linux-aarch64.so.1}"
+SYSFS="${AGS_SYSFS:-/sys}"
 export SLOT_ROOT="$SD"
 export SLOT_RUN="$RUN"
 
@@ -30,8 +31,47 @@ now() {
 	cut -d' ' -f1 /proc/uptime 2>/dev/null || date +%s
 }
 
+# The hallkey attribute is edge-latched and reads open until the lid moves,
+# so the raw pin level in the pinctrl list is the state that can be trusted.
+lid_shut() {
+	gpio="$SYSFS/kernel/debug/gpio"
+	if [ -r "$gpio" ]; then
+		line="$(grep 'hall switch' "$gpio" 2>/dev/null | head -n 1)"
+		case "$line" in
+		*" in  lo"*) return 0 ;;
+		*" in  hi"*) return 1 ;;
+		esac
+	fi
+	for key in "$SYSFS"/class/power_supply/*/hallkey; do
+		[ -r "$key" ] || continue
+		case "$(cat "$key" 2>/dev/null)" in
+		0) return 0 ;;
+		1) return 1 ;;
+		esac
+	done
+	return 1
+}
+
+darken() {
+	dis="$SYSFS/kernel/debug/dispdbg"
+	if [ -e "$dis/param" ]; then
+		echo lcd0 > "$dis/name" 2>/dev/null
+		echo setbl > "$dis/command" 2>/dev/null
+		echo 0 > "$dis/param" 2>/dev/null
+		echo 1 > "$dis/start" 2>/dev/null
+	fi
+	for b in "$SYSFS"/class/backlight/*/brightness; do
+		[ -e "$b" ] && echo 0 > "$b" 2>/dev/null
+	done
+}
+
+if lid_shut; then
+	darken
+fi
+
 shown=
 say() {
+	lid_shut && return 0
 	if [ -n "$shown" ]; then
 		left="$(awk -v a="$shown" -v b="$(now)" -v h="$HOLD" \
 			'BEGIN { l = h - (b - a); if (l > 0) printf "%.2f", l; else print 0 }')"

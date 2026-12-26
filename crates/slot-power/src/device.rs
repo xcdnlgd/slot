@@ -469,6 +469,42 @@ fn charge_at(dir: &Path) -> Charge {
 
 pub const SOUND_CARDS: &str = "/proc/asound/cards";
 
+/// Parses the `hall switch` line of `/sys/kernel/debug/gpio`.
+/// `lo` is the hall sensor held closed by the magnet, `hi` is open.
+pub fn hall_gpio_closed(text: &str) -> Option<bool> {
+    text.lines()
+        .find(|line| line.contains("hall switch"))
+        .and_then(|line| match line.split_whitespace().last()? {
+            "lo" => Some(true),
+            "hi" => Some(false),
+            _ => None,
+        })
+}
+
+/// Reads the lid sensor without trusting the edge-latched hallkey: the raw
+/// pin level in the debugfs gpio list comes first, hallkey is the fallback.
+pub fn lid_closed_in(sysfs: &Path) -> Option<bool> {
+    if let Ok(text) = fs::read_to_string(sysfs.join("kernel/debug/gpio")) {
+        if let Some(closed) = hall_gpio_closed(&text) {
+            return Some(closed);
+        }
+    }
+    let supplies = fs::read_dir(sysfs.join("class/power_supply")).ok()?;
+    let mut dirs: Vec<PathBuf> = supplies.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+    dirs.sort();
+    for dir in dirs {
+        let Ok(raw) = fs::read_to_string(dir.join("hallkey")) else {
+            continue;
+        };
+        match raw.trim() {
+            "0" => return Some(true),
+            "1" => return Some(false),
+            _ => {}
+        }
+    }
+    None
+}
+
 pub fn usb_card(cards: &str) -> Option<u32> {
     cards.lines().find_map(|line| {
         let (index, rest) = line.trim_start().split_once(' ')?;
@@ -496,6 +532,10 @@ fn backlight_value(step: u8, max: u32) -> u32 {
 }
 
 impl Platform for DevicePlatform {
+    fn lid_closed(&self) -> bool {
+        lid_closed_in(&self.sysfs).unwrap_or(false)
+    }
+
     fn headphones(&self) -> bool {
         let jack = fs::read_to_string(self.sysfs.join("kernel/debug/gpio"))
             .is_ok_and(|g| headphones_in(&g));

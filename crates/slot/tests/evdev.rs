@@ -397,3 +397,56 @@ fn only_the_skus_nextui_lists_with_a_left_stick_have_one() {
         assert!(!has_left_stick(t), "{t}");
     }
 }
+
+#[test]
+fn the_raw_hall_pin_is_polled_before_the_latched_hallkey() {
+    use slot_input::InputSource;
+    let d = input_tree();
+    let sys = d.path().join("sys");
+    let gpio = sys.join("kernel/debug/gpio");
+    write(
+        &gpio,
+        " gpio-135 (                    |hall switch         ) in  lo    \n",
+    );
+    write(
+        &sys.join("class/power_supply/axp2202-battery/hallkey"),
+        "1\n",
+    );
+    let card = tempfile::tempdir().unwrap();
+    let mut input = slot::input::DeviceInput::open_in(
+        &d.path().join("dev/input"),
+        &d.path().join("sys/class/input"),
+        card.path(),
+        false,
+    );
+    assert_eq!(input.poll(0), vec![RawEvent::Down(Btn::Lid)]);
+    assert!(
+        input.poll(150).is_empty(),
+        "the shut lid was reported twice"
+    );
+    write(
+        &gpio,
+        " gpio-135 (                    |hall switch         ) in  hi    \n",
+    );
+    assert_eq!(input.poll(300), vec![RawEvent::Up(Btn::Lid)]);
+}
+
+#[test]
+fn the_hallkey_is_the_fallback_when_the_gpio_list_is_missing() {
+    use slot_input::InputSource;
+    let d = input_tree();
+    let key = d
+        .path()
+        .join("sys/class/power_supply/axp2202-battery/hallkey");
+    write(&key, "0\n");
+    let card = tempfile::tempdir().unwrap();
+    let mut input = slot::input::DeviceInput::open_in(
+        &d.path().join("dev/input"),
+        &d.path().join("sys/class/input"),
+        card.path(),
+        false,
+    );
+    assert_eq!(input.poll(0), vec![RawEvent::Down(Btn::Lid)]);
+    write(&key, "1\n");
+    assert_eq!(input.poll(150), vec![RawEvent::Up(Btn::Lid)]);
+}

@@ -317,6 +317,7 @@ pub struct StubPlatform {
     headphones: Arc<std::sync::atomic::AtomicBool>,
     read_only: Arc<std::sync::atomic::AtomicBool>,
     card_log: Option<PathBuf>,
+    lid: Arc<std::sync::atomic::AtomicBool>,
 }
 
 pub fn led_code(state: LedState) -> u8 {
@@ -396,6 +397,7 @@ fn rig_with_led(
         headphones: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         read_only: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         card_log: None,
+        lid: Arc::new(std::sync::atomic::AtomicBool::new(false)),
     };
     (
         Power::new(Box::new(platform), timeout),
@@ -488,6 +490,10 @@ impl Platform for StubPlatform {
         self.headphones.load(Ordering::Relaxed)
     }
 
+    fn lid_closed(&self) -> bool {
+        self.lid.load(Ordering::Relaxed)
+    }
+
     fn card_read_only(&self) -> bool {
         self.read_only.load(Ordering::Relaxed)
     }
@@ -499,6 +505,32 @@ impl Platform for StubPlatform {
     fn card_kernel_lines(&self) -> Vec<String> {
         vec![STUB_KERNEL_LINE.to_owned()]
     }
+}
+
+pub fn lid_panel(
+    root: &Path,
+    shut: bool,
+) -> (Power, Arc<AtomicU8>, Arc<std::sync::atomic::AtomicBool>) {
+    let backlight = Arc::new(AtomicU8::new(0));
+    let lid = Arc::new(std::sync::atomic::AtomicBool::new(shut));
+    let platform = StubPlatform {
+        backlight: backlight.clone(),
+        root: root.to_path_buf(),
+        clock: Clock::at(CLOCK_IS_SET),
+        charge: Arc::new(AtomicU8::new(0)),
+        percent: Arc::new(AtomicU8::new(50)),
+        led: Arc::new(AtomicU8::new(u8::MAX)),
+        led_writes: Arc::new(AtomicUsize::new(0)),
+        headphones: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        read_only: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        card_log: None,
+        lid: lid.clone(),
+    };
+    (
+        Power::new(Box::new(platform), Duration::from_secs(300)),
+        backlight,
+        lid,
+    )
 }
 
 pub fn clocked(root: &Path) {
@@ -530,6 +562,7 @@ pub fn app_playing_with_jack(root: &Path, stem: &str) -> (App, Arc<std::sync::at
         headphones: jack.clone(),
         read_only: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         card_log: None,
+        lid: Arc::new(std::sync::atomic::AtomicBool::new(false)),
     };
     a.set_power(Power::new(Box::new(platform), Duration::from_secs(300)));
     (a, jack)
@@ -559,6 +592,7 @@ pub fn app_playing_with_card_log(
         headphones: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         read_only: read_only.clone(),
         card_log,
+        lid: Arc::new(std::sync::atomic::AtomicBool::new(false)),
     };
     a.set_power(Power::new(Box::new(platform), Duration::from_secs(300)));
     (a, read_only)

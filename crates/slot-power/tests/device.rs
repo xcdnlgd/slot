@@ -533,3 +533,49 @@ fn the_repair_result_is_read_once() {
         assert!(!file.exists(), "{text} was left to be shown again");
     }
 }
+
+#[test]
+fn the_raw_hall_pin_is_read_from_the_gpio_list() {
+    let d = sysfs("255", "87");
+    assert!(!platform(&d).lid_closed(), "no gpio list reads as open");
+    let gpio = d.path().join("kernel/debug/gpio");
+    fs::create_dir_all(gpio.parent().unwrap()).unwrap();
+    fs::write(
+        &gpio,
+        " gpio-134 (                    |other              ) out hi\n \
+         gpio-135 (                    |hall switch         ) in  lo    \n",
+    )
+    .unwrap();
+    assert!(platform(&d).lid_closed(), "lo is the lid shut");
+    fs::write(
+        &gpio,
+        " gpio-135 (                    |hall switch         ) in  hi    \n",
+    )
+    .unwrap();
+    assert!(!platform(&d).lid_closed(), "hi is the lid open");
+}
+
+#[test]
+fn the_hallkey_is_the_fallback_when_the_gpio_list_is_missing() {
+    let d = sysfs("255", "87");
+    let key = d.path().join("class/power_supply/axp2202-battery/hallkey");
+    fs::write(&key, "0\n").unwrap();
+    assert!(platform(&d).lid_closed());
+    fs::write(&key, "1\n").unwrap();
+    assert!(!platform(&d).lid_closed());
+}
+
+#[test]
+fn the_gpio_list_wins_over_a_stale_hallkey() {
+    let d = sysfs("255", "87");
+    let key = d.path().join("class/power_supply/axp2202-battery/hallkey");
+    fs::write(&key, "1\n").unwrap();
+    let gpio = d.path().join("kernel/debug/gpio");
+    fs::create_dir_all(gpio.parent().unwrap()).unwrap();
+    fs::write(
+        &gpio,
+        " gpio-135 (                    |hall switch         ) in  lo    \n",
+    )
+    .unwrap();
+    assert!(platform(&d).lid_closed());
+}

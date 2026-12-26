@@ -520,6 +520,14 @@ const UPDATE_HOLD_MS: Millis = 300;
 const UPDATE_SWAP_PAUSE_MS: Millis = 1000;
 const UPDATE_BLINK_MS: Millis = 400;
 
+#[derive(Debug)]
+struct DozeInsert {
+    cart: String,
+    t: f32,
+    resumed: bool,
+    clean: bool,
+}
+
 pub struct App {
     phase: Phase,
     shelves: Vec<(Rack, Shelf)>,
@@ -643,6 +651,8 @@ pub struct App {
     power: Option<Power>,
     dozed_at: Millis,
     woke_on_press: bool,
+    lid_shut: bool,
+    doze_insert: Option<DozeInsert>,
     autosave_at: Millis,
     resume_at: Millis,
     loading: Option<LoadingMark>,
@@ -1085,6 +1095,8 @@ impl App {
             power: None,
             dozed_at: 0,
             woke_on_press: false,
+            lid_shut: false,
+            doze_insert: None,
             autosave_at: AUTOSAVE_MS,
             resume_at: RESUME_MS,
             loading: None,
@@ -3236,7 +3248,11 @@ impl App {
     }
 
     pub fn set_power(&mut self, mut power: Power) {
+        self.lid_shut = power.lid_closed();
         power.set_backlight(self.state.brightness + 1);
+        if self.lid_shut {
+            power.on_close();
+        }
         self.headphones = power.headphones();
         self.hud.set_headphones(self.headphones);
         let secs = power.now();
@@ -3622,9 +3638,18 @@ impl App {
     pub fn apply(&mut self, action: Action) {
         self.track_held_dir(action);
         match action {
-            Action::LidClose => return self.doze(),
-            Action::LidOpen => return self.wake(),
+            Action::LidClose => {
+                self.lid_shut = true;
+                return self.doze();
+            }
+            Action::LidOpen => {
+                self.lid_shut = false;
+                return self.wake();
+            }
             Action::PowerPress => {
+                if self.lid_shut {
+                    return;
+                }
                 if self.link_active() {
                     self.end_link();
                     return;
@@ -6603,10 +6628,29 @@ impl App {
         }
         self.state_writer.flush();
         self.flush_resume();
+        let mut insert = None;
         let cart = match &mut self.phase {
             Phase::Playing { cart } | Phase::Polaroids { cart } => Some(std::mem::take(cart)),
+            Phase::Inserting {
+                cart,
+                t,
+                resumed,
+                clean,
+                ..
+            } => {
+                insert = Some(DozeInsert {
+                    cart: std::mem::take(cart),
+                    t: *t,
+                    resumed: *resumed,
+                    clean: *clean,
+                });
+                None
+            }
             _ => None,
         };
+        if insert.is_some() {
+            self.doze_insert = insert;
+        }
         let row = self.album_row();
         self.shut_guide();
         self.shot_viewer = None;
@@ -6626,10 +6670,20 @@ impl App {
         let Phase::Doze { cart } = &mut self.phase else {
             return;
         };
-        self.phase = match cart.take() {
-            Some(cart) => Phase::Playing { cart },
-            None => Phase::Shelf,
-        };
+        if let Some(insert) = self.doze_insert.take() {
+            self.phase = Phase::Inserting {
+                cart: insert.cart,
+                t: insert.t,
+                core_ready: false,
+                resumed: insert.resumed,
+                clean: insert.clean,
+            };
+        } else {
+            self.phase = match cart.take() {
+                Some(cart) => Phase::Playing { cart },
+                None => Phase::Shelf,
+            };
+        }
         if let Some(power) = &mut self.power {
             power.on_open();
         }
@@ -6643,6 +6697,9 @@ impl App {
     }
 
     fn power_press(&mut self) {
+        if self.lid_shut {
+            return;
+        }
         if std::mem::take(&mut self.woke_on_press) {
             return;
         }

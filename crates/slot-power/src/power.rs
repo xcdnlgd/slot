@@ -12,12 +12,17 @@ pub struct Power {
 
 impl Power {
     pub fn new(platform: Box<dyn Platform>, timeout: Duration) -> Self {
+        let closed = platform.lid_closed();
         Power {
             platform,
             level: 0,
-            closed: false,
+            closed,
             timeout,
         }
+    }
+
+    pub fn lid_closed(&self) -> bool {
+        self.platform.lid_closed()
     }
 
     pub fn set_backlight(&mut self, step: u8) {
@@ -94,9 +99,6 @@ impl Power {
 
 impl LidPolicy for Power {
     fn on_close(&mut self) {
-        if self.closed {
-            return;
-        }
         self.closed = true;
         self.platform.set_backlight(0);
     }
